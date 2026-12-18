@@ -100,7 +100,7 @@ interface Ficha {
                   </span>
                 } @else if (f.tipo === 'descanso') {
                   <span class="text-sm font-bold text-stone-700"><i class="bi bi-moon-stars"></i> Descanso</span>
-                  <span class="text-[11px] text-stone-500">{{ config.maxDescansos }} por semana</span>
+                  <span class="text-[11px] text-stone-500">{{ config.maxDescansos }} por semana, obligatorio</span>
                 } @else {
                   <span class="text-sm font-bold text-teal-800"><i class="bi bi-calendar-heart"></i> Feriado</span>
                   <span class="text-[11px] text-teal-700">no cuenta como descanso</span>
@@ -154,6 +154,10 @@ interface Ficha {
             }
           </div>
           @if (aviso) { <p class="mt-2 text-xs font-medium text-red-700" data-aviso><i class="bi bi-exclamation-circle"></i> {{ aviso }}</p> }
+          @if (faltaDescanso) {
+            <p class="alert-danger mt-2" data-falta-descanso><i class="bi bi-moon-stars"></i>
+              Elija el día de descanso: cada semana debe tener uno (solo se exceptúa si tiene vacaciones, descanso médico o licencia).</p>
+          }
           @if (descansos > config.maxDescansos) {
             <p class="alert-danger mt-2" data-error-descansos><i class="bi bi-exclamation-triangle"></i>
               Solo se permite {{ config.maxDescansos }} día de descanso por semana; hay {{ descansos }}. Asigne un turno a alguno.</p>
@@ -422,8 +426,19 @@ export class EditorTurnoComponent implements OnChanges {
     return this.filas.filter(f => !f.dia.bloqueado && f.estado === 'descanso').length;
   }
 
+  /**
+   * Falta el día de descanso: semana completa sin ningún descanso y sin vacaciones, descanso médico ni licencia
+   * (el compensado, el permiso y el feriado no lo reemplazan).
+   */
+  get faltaDescanso(): boolean {
+    // Los días que no se editan aquí (vacaciones, licencias...) cuentan por su tipo; los demás, por lo elegido
+    const exime = (f: Fila) => (f.dia.bloqueado || f.estado === 'otro')
+      && ['vacaciones', 'descanso_medico', 'licencia'].includes((f.dia.tipo || '').toLowerCase());
+    return this.filas.length >= 7 && !this.filas.some(f => f.estado === 'descanso' || exime(f));
+  }
+
   get puedeGuardar(): boolean {
-    if (this.descansos > this.config.maxDescansos) return false;
+    if (this.descansos > this.config.maxDescansos || this.faltaDescanso) return false;
     const editables = this.filas.filter(f => !f.dia.bloqueado && f.estado !== 'otro');
     return editables.length > 0 && editables.every(f => f.estado !== 'normal' || this.fichaValida(this.fichaDeFila(f)));
   }
