@@ -114,7 +114,13 @@ export class AdminDepartamentosComponent implements OnInit {
       if (!ok) return;
     }
     this.admin.guardarDepartamento(this.form).subscribe({
-      next: () => { this.form = null; this.notification.success('Departamento guardado.'); this.cargar(); },
+      next: d => {
+        this.form = null;
+        this.notification.success(d.incorporadosAlHorario
+          ? `Departamento reactivado: ${d.incorporadosAlHorario} colaborador(es) volvieron a los horarios desde hoy.`
+          : 'Departamento guardado.');
+        this.cargar();
+      },
       error: e => this.notification.error(mensajeError(e))
     });
   }

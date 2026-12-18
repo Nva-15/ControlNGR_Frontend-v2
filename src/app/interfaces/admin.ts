@@ -29,6 +29,8 @@ export interface Departamento {
   descripcion?: string;
   responsableId?: number | null;
   activo: boolean;
+  /** Solo al reactivarlo: colaboradores que volvieron a los horarios en ese momento. */
+  incorporadosAlHorario?: number | null;
 }
 
 export interface TipoUsuario {
