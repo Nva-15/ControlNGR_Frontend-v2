@@ -57,7 +57,7 @@
     <section class="card lg:col-span-2">
       <div class="card-header"><h3 class="card-title">Información laboral</h3></div>
       <dl class="card-body grid gap-5 sm:grid-cols-2">
-        <div><dt class="label">DNI</dt><dd class="font-medium">{{ perfil.dni }}</dd></div>
+        <div><dt class="label">{{ perfil.tipoDocumento === 'CE' ? 'Carné de extranjería' : 'DNI' }}</dt><dd class="font-medium">{{ perfil.dni }}</dd></div>
         <div><dt class="label">Usuario</dt><dd class="font-medium">{{ perfil.username }}</dd></div>
         <div><dt class="label">Departamento</dt><dd class="font-medium">{{ perfil.departamentoNombre || '—' }}</dd></div>
         <div><dt class="label">Correo</dt><dd class="font-medium">{{ perfil.email || '—' }}</dd></div>

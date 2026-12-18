@@ -41,7 +41,7 @@
   } @else {
     <div class="table-wrap">
       <table class="table">
-        <thead><tr><th>Colaborador</th><th>DNI</th><th>Departamento</th><th>Rol</th><th class="hidden 2xl:table-cell">Ingreso</th>@if (gestionaAcceso) { <th>Último acceso</th> }<th>Rostro</th><th class="text-right">Acciones</th></tr></thead>
+        <thead><tr><th>Colaborador</th><th>Documento</th><th>Departamento</th><th>Rol</th><th class="hidden 2xl:table-cell">Ingreso</th>@if (gestionaAcceso) { <th>Último acceso</th> }<th>Rostro</th><th class="text-right">Acciones</th></tr></thead>
         <tbody>
           @for (e of filtrados; track e.id) {
             <tr>
@@ -59,7 +59,7 @@
                   </div>
                 </div>
               </td>
-              <td class="tabular-nums text-stone-600" [title]="e.dni ? '' : 'Solo lo ven el colaborador y quienes lo administran'">{{ e.dni || '—' }}</td>
+              <td class="tabular-nums text-stone-600" [title]="e.dni ? '' : 'Solo lo ven el colaborador y quienes lo administran'">@if (e.dni && e.tipoDocumento === 'CE') { <span class="badge-gray mr-1" title="Carné de extranjería">CE</span> }{{ e.dni || '—' }}</td>
               <td class="max-w-36 text-stone-600">{{ e.departamentoNombre || '—' }}</td>
               <td><span [class]="rolBadge(e.rol)">{{ rolLabel(e.rol) }}</span></td>
               <td class="hidden text-stone-600 2xl:table-cell">{{ fechaCorta(e.ingreso) }}</td>
@@ -145,7 +145,7 @@
             <select class="select w-24" formControlName="tipoDoc" (change)="cambiarTipoDoc()">
               <option value="DNI">DNI</option><option value="CE">CE</option>
             </select>
-            <input class="input" formControlName="dni" inputmode="numeric" [class.campo-error]="invalido('dni')" />
+            <input class="input" formControlName="dni" inputmode="numeric" autocomplete="off" [attr.maxlength]="maxDocumento" [placeholder]="maxDocumento === 8 ? '8 dígitos' : '8 a 11 dígitos'" (input)="soloDigitos($event)" [class.campo-error]="invalido('dni')" />
           </div>
           @if (invalido('dni')) { <p class="field-error">{{ error('dni') }}</p> }
         </div>
@@ -197,7 +197,7 @@
         @if (gestionaAcceso || editando) {
           <div>
             <label class="label">Usuario</label>
-            <input class="input" formControlName="username" [placeholder]="editando ? '' : 'Por defecto: el DNI'" />
+            <input class="input" formControlName="username" [placeholder]="editando ? '' : 'Por defecto: el n.º de documento'" />
           </div>
         }
         @if (!editando) {

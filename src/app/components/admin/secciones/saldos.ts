@@ -61,7 +61,7 @@ import { normalizar } from '../../../utils/filtros';
             <tbody>
               @for (s of filtrados; track s.empleadoId) {
                 <tr>
-                  <td><p class="flex items-center gap-2 font-medium">{{ s.empleadoNombre }}@if (!s.activo) { <span class="badge-gray">Inactivo</span> }</p><p class="text-xs text-stone-500">{{ s.dni }} · {{ rolLabel(s.rol) }}@if (s.departamento && !mismoNombre(s.departamento, rolLabel(s.rol))) { · {{ s.departamento }} }</p></td>
+                  <td><p class="flex items-center gap-2 font-medium">{{ s.empleadoNombre }}@if (!s.activo) { <span class="badge-gray">Inactivo</span> }</p><p class="text-xs text-stone-500">{{ s.tipoDocumento === 'CE' ? 'CE ' : '' }}{{ s.dni }} · {{ rolLabel(s.rol) }}@if (s.departamento && !mismoNombre(s.departamento, rolLabel(s.rol))) { · {{ s.departamento }} }</p></td>
                   <td class="text-stone-600">{{ fechaCorta(s.ingreso) }}</td>
                   <td class="text-right tabular-nums">
                     <span class="font-semibold">{{ dias(s.vacaciones.saldo) }}</span>

@@ -73,6 +73,7 @@ export interface UsuarioAdmin {
 export interface SaldoEmpleado {
   empleadoId: number;
   empleadoNombre: string;
+  tipoDocumento?: 'DNI' | 'CE';
   dni: string;
   rol: string;
   departamento?: string;

@@ -1,6 +1,10 @@
+export type TipoDocumento = 'DNI' | 'CE';
+
 /** Datos para crear/editar un empleado (incluye datos de acceso del usuario). */
 export interface Empleado {
   id?: number;
+  /** DNI (8 dígitos) o CE, carné de extranjería (de 8 a 11). */
+  tipoDocumento?: TipoDocumento;
   dni: string;
   nombre: string;
   cargo: string;
@@ -28,7 +32,8 @@ export interface EmpleadoResponse {
   ultimoAcceso?: string | null;
   debeCambiarPassword?: boolean;
   id?: number;
-  /** Solo llega para el propio colaborador, quienes lo administran y el admin. */
+  /** Solo llegan para el propio colaborador, quienes lo administran y el admin. */
+  tipoDocumento?: TipoDocumento;
   dni?: string;
   nombre: string;
   cargo: string;

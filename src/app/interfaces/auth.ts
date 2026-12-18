@@ -14,6 +14,7 @@ export interface UsuarioSesion {
 
 export interface EmpleadoSesion {
   id: number;
+  tipoDocumento?: 'DNI' | 'CE';
   dni: string;
   nombre: string;
   cargo: string;

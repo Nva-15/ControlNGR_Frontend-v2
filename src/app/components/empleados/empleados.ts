@@ -223,11 +223,26 @@ export class EmpleadosComponent implements OnInit {
     activo.valueChanges.subscribe(v => aplicar(!!v, true));
   }
 
+  /** DNI: 8 dígitos. CE (carné de extranjería): de 8 a 11, según el año en que se emitió. */
+  get maxDocumento() { return this.form?.get('tipoDoc')?.value === 'CE' ? 11 : 8; }
+
   cambiarTipoDoc() {
     const ctrl = this.form.get('dni')!;
-    const patron = this.form.value.tipoDoc === 'CE' ? /^\d{9,12}$/ : /^\d{8}$/;
+    const patron = this.form.get('tipoDoc')!.value === 'CE' ? /^\d{8,11}$/ : /^\d{8}$/;
     ctrl.setValidators([Validators.required, Validators.pattern(patron)]);
+    // Al pasar de CE a DNI se recortan los dígitos que sobran
+    if (ctrl.enabled && (ctrl.value || '').length > this.maxDocumento) ctrl.setValue(ctrl.value.slice(0, this.maxDocumento));
     ctrl.updateValueAndValidity();
+  }
+
+  /** Solo deja dígitos (también al pegar "72 636 913" o con guiones) y no pasa del máximo del tipo. */
+  soloDigitos(ev: Event) {
+    const input = ev.target as HTMLInputElement;
+    const limpio = input.value.replace(/\D/g, '').slice(0, this.maxDocumento);
+    if (limpio !== input.value) {
+      input.value = limpio;
+      this.form.get('dni')!.setValue(limpio);
+    }
   }
 
   nuevo() {
@@ -262,7 +277,7 @@ export class EmpleadosComponent implements OnInit {
     this.editando = e;
     this.form = this.crearForm();
     this.form.patchValue({
-      tipoDoc: (e.dni || '').length > 8 ? 'CE' : 'DNI',
+      tipoDoc: e.tipoDocumento || ((e.dni || '').length > 8 ? 'CE' : 'DNI'),
       dni: e.dni || '', nombre: e.nombre, cargo: e.cargo, departamentoId: e.departamentoId ?? null,
       nivel: e.nivel || 'tecnico', rol: e.rol, email: e.email || '', cumpleanos: e.cumpleanos || '',
       ingreso: e.ingreso || '', username: e.username || '', hobby: e.hobby || '', descripcion: e.descripcion || '',
@@ -305,7 +320,7 @@ export class EmpleadosComponent implements OnInit {
     if (e['email']) return 'Correo no válido (ejemplo: usuario@ngr.com.pe)';
     if (e['minlength']) return `Mínimo ${e['minlength'].requiredLength} caracteres`;
     if (e['maxlength']) return `Máximo ${e['maxlength'].requiredLength} caracteres`;
-    if (e['pattern'] && campo === 'dni') return this.form.value.tipoDoc === 'CE' ? 'Entre 9 y 12 dígitos' : '8 dígitos';
+    if (e['pattern'] && campo === 'dni') return this.form.get('tipoDoc')!.value === 'CE' ? 'Entre 8 y 11 dígitos' : '8 dígitos';
     return 'Revise este dato';
   }
 
@@ -351,7 +366,7 @@ export class EmpleadosComponent implements OnInit {
     this.guardando = true;
     const peticion = this.editando
       ? this.empService.updateEmpleado(this.editando.id!, datos)
-      : this.empService.createEmpleado({ ...datos, dni: v.dni.trim(), password: (this.gestionaAcceso && v.password?.trim()) || undefined });
+      : this.empService.createEmpleado({ ...datos, tipoDocumento: v.tipoDoc, dni: v.dni.trim(), password: (this.gestionaAcceso && v.password?.trim()) || undefined });
 
     peticion.subscribe({
       next: (res: any) => {
@@ -487,7 +502,7 @@ export class EmpleadosComponent implements OnInit {
 
   private filas(lista: EmpleadoResponse[]) {
     return lista.map(e => ({
-      Nombre: e.nombre, DNI: e.dni || '', Cargo: e.cargo, Departamento: e.departamentoNombre || '',
+      Nombre: e.nombre, Documento: e.dni ? `${e.tipoDocumento || 'DNI'} ${e.dni}` : '', Cargo: e.cargo, Departamento: e.departamentoNombre || '',
       Rol: rolLabel(e.rol), Correo: e.email || '', Ingreso: fechaCorta(e.ingreso), Cumpleaños: fechaCorta(e.cumpleanos),
       Estado: e.activo ? 'Activo' : 'Inactivo'
     }));
@@ -505,7 +520,7 @@ export class EmpleadosComponent implements OnInit {
   exportarExcel() { this.conTodos(l => this.exportService.exportToExcel(this.filas(l), `empleados_${hoyIso()}`, 'Empleados')); }
 
   exportarPDF() {
-    const cols = ['Nombre', 'DNI', 'Cargo', 'Departamento', 'Rol', 'Correo', 'Ingreso', 'Estado'].map(c => ({ header: c, dataKey: c }));
+    const cols = ['Nombre', 'Documento', 'Cargo', 'Departamento', 'Rol', 'Correo', 'Ingreso', 'Estado'].map(c => ({ header: c, dataKey: c }));
     this.conTodos(l => this.exportService.exportToPDF(this.filas(l), cols, { title: 'Empleados', filename: `empleados_${hoyIso()}` }));
   }
 }
