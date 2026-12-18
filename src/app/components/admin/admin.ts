@@ -6,6 +6,7 @@ import { AdminSaldosComponent } from './secciones/saldos';
 import { AdminRedComponent } from './secciones/red';
 import { AdminFeriadosComponent } from './secciones/feriados';
 import { AdminDepartamentosComponent } from './secciones/departamentos';
+import { AdminPuestosComponent } from './secciones/puestos';
 import { AdminRolesComponent } from './secciones/roles';
 import { AdminCatalogosComponent } from './secciones/catalogos';
 import { AdminFacialComponent } from './secciones/facial';
@@ -24,6 +25,7 @@ const SECCIONES: Record<string, { titulo: string; descripcion: string }> = {
   red: { titulo: 'Segmentos de red', descripcion: 'Redes desde las que se permite marcar asistencia.' },
   feriados: { titulo: 'Feriados', descripcion: 'Feriados nacionales (sector privado). Trabajar un feriado abona días de compensación.' },
   departamentos: { titulo: 'Departamentos', descripcion: 'Áreas de la organización y sus responsables.' },
+  puestos: { titulo: 'Puestos', descripcion: 'Puestos de cada departamento y el rol de quienes los ocupan. Al registrar a alguien se elige su puesto.' },
   roles: { titulo: 'Roles y aprobaciones', descripcion: 'Jerarquía de roles, quién registra solicitudes, quién marca asistencia y con horario, y quién aprueba a quién.' },
   aprobacion: { titulo: 'Aprobación automática', descripcion: 'Compensaciones que se aprueban solas por equipo: cupos, cobertura mínima y antelación.' },
   catalogos: { titulo: 'Tipos de solicitud', descripcion: 'Tipos de solicitud y motivos de licencia.' },
@@ -36,7 +38,7 @@ const SECCIONES: Record<string, { titulo: string; descripcion: string }> = {
   standalone: true,
   imports: [
     AdminSaldosComponent, AdminRedComponent, AdminFeriadosComponent,
-    AdminDepartamentosComponent, AdminRolesComponent, AdminCatalogosComponent,
+    AdminDepartamentosComponent, AdminPuestosComponent, AdminRolesComponent, AdminCatalogosComponent,
     AdminFacialComponent, AdminAsistenciaComponent, AdminRespaldosComponent, AdminAprobacionComponent,
     AdminTurnosComponent, AdminReportesComponent
   ],
@@ -57,6 +59,7 @@ const SECCIONES: Record<string, { titulo: string; descripcion: string }> = {
       @case ('red') { <app-admin-red /> }
       @case ('feriados') { <app-admin-feriados /> }
       @case ('departamentos') { <app-admin-departamentos /> }
+      @case ('puestos') { <app-admin-puestos /> }
       @case ('roles') { <app-admin-roles /> }
       @case ('aprobacion') { <app-admin-aprobacion /> }
       @case ('catalogos') { <app-admin-catalogos /> }

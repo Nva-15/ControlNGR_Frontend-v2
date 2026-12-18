@@ -7,13 +7,11 @@ export interface Empleado {
   tipoDocumento?: TipoDocumento;
   dni: string;
   nombre: string;
-  cargo: string;
-  nivel: string;
-  departamentoId?: number | null;
+  /** De él salen el cargo, el departamento y el rol. */
+  puestoId?: number | null;
   email?: string;
   username?: string;
   password?: string;
-  rol: string;
   descripcion?: string;
   hobby?: string;
   cumpleanos?: string;
@@ -36,8 +34,10 @@ export interface EmpleadoResponse {
   tipoDocumento?: TipoDocumento;
   dni?: string;
   nombre: string;
+  /** Nombre de su puesto (se copia del puesto). */
   cargo: string;
-  nivel: string;
+  puestoId?: number | null;
+  puestoNombre?: string | null;
   email: string;
   username?: string;
   rol: string;

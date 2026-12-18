@@ -2,7 +2,7 @@ import { Component, OnInit, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { FormBuilder, FormGroup, ReactiveFormsModule, FormsModule, Validators } from '@angular/forms';
 import { HttpClient } from '@angular/common/http';
-import { EmpleadosService, PerfilDepartamento } from '../../services/empleados';
+import { EmpleadosService } from '../../services/empleados';
 import { AuthService } from '../../services/auth';
 import { ExportService } from '../../services/export';
 import { NotificationService } from '../../services/notification.service';
@@ -12,12 +12,12 @@ import { normalizar } from '../../utils/filtros';
 import { ModalComponent } from '../shared/modal/modal.component';
 import { MenuAccionesComponent } from '../shared/menu-acciones/menu-acciones.component';
 import { PaginacionComponent } from '../shared/paginacion/paginacion.component';
-import { Pagina } from '../../interfaces/admin';
+import { Pagina, Puesto } from '../../interfaces/admin';
 import { AvatarComponent } from '../shared/avatar/avatar.component';
 import { CamaraFacialComponent } from '../shared/camara-facial/camara-facial.component';
 import { FacialService } from '../../services/facial';
 import { fechaCorta, hoyIso, mensajeError } from '../../utils/format';
-import { puedeAsignarRol, rolBadge, rolLabel } from '../../utils/roles';
+import { rolBadge, rolLabel } from '../../utils/roles';
 
 @Component({
   selector: 'app-empleados',
@@ -50,8 +50,8 @@ export class EmpleadosComponent implements OnInit {
   /** Incluye los desactivados (marcados) para poder filtrar a su personal. */
   departamentos: { id: number; nombre: string; activo?: boolean }[] = [];
   roles: { codigo: string; nombre: string; nivel: number }[] = [];
-  /** Cargo, nivel y rol típicos de cada departamento: se proponen al registrar a alguien nuevo. */
-  private perfiles = new Map<number, PerfilDepartamento>();
+  /** Puestos que quien edita puede asignar (de ellos salen el cargo, el departamento y el rol). */
+  puestos: Puesto[] = [];
   cargando = true;
 
   // Filtros
@@ -85,16 +85,6 @@ export class EmpleadosComponent implements OnInit {
   }
   readonly rolBadge = rolBadge;
 
-  niveles = [
-    { value: 'jefe', label: 'Jefatura / Gerencia' },
-    { value: 'supervisor', label: 'Supervisor' },
-    { value: 'tecnico', label: 'Técnico' },
-    { value: 'hd', label: 'Help Desk' },
-    { value: 'noc', label: 'NOC' },
-    { value: 'bo', label: 'Back Office' },
-    { value: 'asistente', label: 'Asistente' },
-  ];
-
   ngOnInit() {
     // Las jefaturas y supervisores empiezan viendo su departamento; el admin y la gerencia, a todos
     const depto = this.auth.empleado()?.departamentoId;
@@ -102,10 +92,8 @@ export class EmpleadosComponent implements OnInit {
     this.cargar();
     this.empService.departamentos(true).subscribe(d => this.departamentos = d);
     this.empService.roles().subscribe(r => this.roles = r);
-    if (this.puedeCrear) {
-      this.empService.perfilesDepartamento().subscribe({
-        next: p => this.perfiles = new Map(p.map(x => [x.departamentoId, x])), error: () => {}
-      });
+    if (this.puedeCambiarRol) {
+      this.empService.puestos().subscribe({ next: p => this.puestos = p, error: () => {} });
     }
   }
 
@@ -123,11 +111,8 @@ export class EmpleadosComponent implements OnInit {
     return this.gestionaAcceso || this.auth.isSupervisor();
   }
 
-  /** Roles que el usuario puede asignar (más el rol actual del empleado que se edita). */
-  get rolesAsignables() {
-    const actual = this.editando?.rol;
-    return this.roles.filter(r => r.codigo === actual || puedeAsignarRol(this.auth.rol(), r.codigo));
-  }
+
+  get esAdmin(): boolean { return this.auth.isAdmin(); }
 
   /** Editando su propio registro: solo datos personales. */
   get editandoPropio(): boolean {
@@ -190,10 +175,9 @@ export class EmpleadosComponent implements OnInit {
       tipoDoc: ['DNI'],
       dni: ['', [Validators.required, Validators.pattern(/^\d{8}$/)]],
       nombre: ['', [Validators.required, Validators.minLength(3), Validators.maxLength(100)]],
-      cargo: ['', [Validators.required, Validators.maxLength(100)]],
+      // El departamento solo filtra los puestos: el empleado toma el de su puesto
       departamentoId: [null as number | null],
-      nivel: ['tecnico', Validators.required],
-      rol: ['tecnico', Validators.required],
+      puestoId: [null as number | null, Validators.required],
       email: ['', [Validators.email, Validators.maxLength(100)]],
       cumpleanos: [''],
       ingreso: [hoy, Validators.required],
@@ -233,6 +217,42 @@ export class EmpleadosComponent implements OnInit {
     return this.departamentos.filter(d => d.activo !== false || d.id === actual);
   }
 
+  /** Su puesto actual, aunque ya no se pueda asignar (inactivo o con un rol que quien edita no da). */
+  private get puestoActual(): Puesto | null {
+    const e = this.editando;
+    if (!e?.puestoId) return null;
+    return this.puestos.find(p => p.id === e.puestoId) ?? {
+      id: e.puestoId, nombre: e.puestoNombre || e.cargo, departamentoId: e.departamentoId ?? null,
+      rol: e.rol, rolNombre: this.roles.find(r => r.codigo === e.rol)?.nombre || rolLabel(e.rol), activo: true
+    };
+  }
+
+  /** Puestos del departamento elegido (más el actual del empleado). */
+  get puestosDelDepartamento(): Puesto[] {
+    const depto = this.form?.get('departamentoId')?.value ?? null;
+    const lista = this.puestos.filter(p => (p.departamentoId ?? null) === depto);
+    const actual = this.puestoActual;
+    if (actual && (actual.departamentoId ?? null) === depto && !lista.some(p => p.id === actual.id)) lista.unshift(actual);
+    return lista;
+  }
+
+  get puestoElegido(): Puesto | null {
+    const id = this.form?.get('puestoId')?.value;
+    if (id == null) return null;
+    return this.puestos.find(p => p.id === id) ?? (this.puestoActual?.id === id ? this.puestoActual : null);
+  }
+
+  /** Al cambiar de departamento se limpia el puesto si no es de ese departamento. */
+  private vincularPuesto(form: FormGroup) {
+    form.get('departamentoId')!.valueChanges.subscribe((depto: number | null) => {
+      const puesto = form.get('puestoId')!;
+      if (puesto.value != null && !this.puestosDelDepartamento.some(p => p.id === puesto.value)) puesto.setValue(null);
+      // Un solo puesto en el departamento: se elige solo
+      const opciones = this.puestosDelDepartamento;
+      if (puesto.value == null && opciones.length === 1 && depto != null) puesto.setValue(opciones[0].id);
+    });
+  }
+
   get departamentoInactivoElegido() {
     const id = this.form?.get('departamentoId')?.value;
     return id != null && this.departamentos.some(d => d.id === id && d.activo === false);
@@ -264,28 +284,10 @@ export class EmpleadosComponent implements OnInit {
     this.editando = null;
     this.form = this.crearForm();
     this.vincularEstado(this.form);
-    this.proponerPorDepartamento(this.form);
+    this.vincularPuesto(this.form);
     this.fotoArchivo = null;
     this.fotoPreview = null;
     this.formAbierto = true;
-  }
-
-  /**
-   * Al registrar: elegir el departamento propone su cargo, nivel y rol más comunes (NOC → "Operador NOC",
-   * nivel NOC, rol NOC). Solo llena lo que aún no se tocó; todo se puede cambiar.
-   */
-  private proponerPorDepartamento(form: FormGroup) {
-    form.get('departamentoId')!.valueChanges.subscribe((id: number | null) => {
-      const p = id ? this.perfiles.get(id) : undefined;
-      if (!p) return;
-      const proponer = (campo: string, valor: string | null, valido = true) => {
-        const c = form.get(campo)!;
-        if (valor && valido && !c.dirty && !c.disabled) c.setValue(valor);
-      };
-      proponer('cargo', p.cargo);
-      proponer('nivel', p.nivel, this.niveles.some(n => n.value === p.nivel));
-      proponer('rol', p.rol, this.rolesAsignables.some(r => r.codigo === p.rol));
-    });
   }
 
   editar(e: EmpleadoResponse) {
@@ -293,22 +295,27 @@ export class EmpleadosComponent implements OnInit {
     this.form = this.crearForm();
     this.form.patchValue({
       tipoDoc: e.tipoDocumento || ((e.dni || '').length > 8 ? 'CE' : 'DNI'),
-      dni: e.dni || '', nombre: e.nombre, cargo: e.cargo, departamentoId: e.departamentoId ?? null,
-      nivel: e.nivel || 'tecnico', rol: e.rol, email: e.email || '', cumpleanos: e.cumpleanos || '',
+      dni: e.dni || '', nombre: e.nombre, departamentoId: e.departamentoId ?? null, puestoId: e.puestoId ?? null,
+      email: e.email || '', cumpleanos: e.cumpleanos || '',
       ingreso: e.ingreso || '', username: e.username || '', hobby: e.hobby || '', descripcion: e.descripcion || '',
       activo: !!e.activo, usuarioActivo: !!e.usuarioActivo
     });
     this.cambiarTipoDoc();
     this.form.get('dni')!.disable();
     this.form.get('tipoDoc')!.disable();
-    if (!this.puedeCambiarRol || this.esPropio(e)) this.form.get('rol')!.disable();
+    if (!this.puedeCambiarRol || this.esPropio(e)) {
+      // El puesto (y con él el rol y el departamento) lo cambia quien lo administra
+      this.form.get('puestoId')!.disable();
+      this.form.get('departamentoId')!.disable();
+    }
     if (!this.gestionaAcceso || this.esPropio(e)) this.form.get('username')!.disable();
     if (this.esPropio(e)) {
-      // Rol, estado, cargo, área y fecha de ingreso los cambia su jefatura
-      ['cargo', 'nivel', 'departamentoId', 'ingreso', 'activo', 'usuarioActivo']
+      // Puesto, estado y fecha de ingreso los cambia su jefatura
+      ['ingreso', 'activo', 'usuarioActivo']
         .forEach(c => this.form.get(c)!.disable());
     }
     this.vincularEstado(this.form);
+    this.vincularPuesto(this.form);
     this.fotoArchivo = null;
     this.fotoPreview = null;
     this.formAbierto = true;
@@ -320,8 +327,8 @@ export class EmpleadosComponent implements OnInit {
   }
 
   private readonly NOMBRES_CAMPO: Record<string, string> = {
-    dni: 'Documento', nombre: 'Nombre completo', email: 'Correo', ingreso: 'Fecha de ingreso', cargo: 'Cargo',
-    nivel: 'Nivel', rol: 'Rol', descripcion: 'Sobre el colaborador', hobby: 'Pasatiempos'
+    dni: 'Documento', nombre: 'Nombre completo', email: 'Correo', ingreso: 'Fecha de ingreso', puestoId: 'Puesto',
+    descripcion: 'Sobre el colaborador', hobby: 'Pasatiempos'
   };
 
   /** Mensaje del campo con error (se muestra debajo, en rojo). */
@@ -330,7 +337,7 @@ export class EmpleadosComponent implements OnInit {
     if (!e) return '';
     if (e['required']) {
       return campo === 'ingreso' ? 'Indique la fecha de ingreso (define sus vacaciones y su asistencia)'
-        : `Indique ${campo === 'cargo' ? 'el cargo' : campo === 'nombre' ? 'el nombre' : 'este dato'}`;
+        : `Indique ${campo === 'puestoId' ? 'el puesto' : campo === 'nombre' ? 'el nombre' : 'este dato'}`;
     }
     if (e['email']) return 'Correo no válido (ejemplo: usuario@ngr.com.pe)';
     if (e['minlength']) return `Mínimo ${e['minlength'].requiredLength} caracteres`;
@@ -369,12 +376,12 @@ export class EmpleadosComponent implements OnInit {
     }
     const v = this.form.getRawValue();
     const datos: any = {
-      nombre: v.nombre.trim(), cargo: v.cargo.trim(), nivel: v.nivel, departamentoId: v.departamentoId,
+      nombre: v.nombre.trim(),
       email: v.email?.trim().toLowerCase() || undefined, cumpleanos: v.cumpleanos || undefined, ingreso: v.ingreso,
       hobby: v.hobby?.trim() || '', descripcion: v.descripcion?.trim() || '',
       activo: v.activo, usuarioActivo: v.usuarioActivo
     };
-    if (this.puedeCrear && !this.editandoPropio) datos.rol = v.rol;
+    if (this.puedeCambiarRol && !this.editandoPropio) datos.puestoId = v.puestoId;
     if (this.gestionaAcceso && !this.editandoPropio && v.username?.trim()) datos.username = v.username.trim();
     if (!v.activo) datos.usuarioActivo = false;
 

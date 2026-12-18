@@ -128,6 +128,7 @@ export class MainLayoutComponent implements OnInit, OnDestroy {
           titulo: 'Sistema',
           items: [
             { ruta: '/admin/departamentos', texto: 'Departamentos', icono: 'bi-building' },
+            { ruta: '/admin/puestos', texto: 'Puestos', icono: 'bi-person-badge' },
             { ruta: '/herramientas', texto: '+ Herramientas', icono: 'bi-grid-3x3-gap' },
             { ruta: '/admin/respaldos', texto: 'Respaldos', icono: 'bi-database-check' },
           ]

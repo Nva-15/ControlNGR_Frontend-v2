@@ -35,6 +35,23 @@ export interface Departamento {
   vacacionesAbonadas?: number | null;
 }
 
+/** Puesto de un departamento: define el rol de quienes lo ocupan (GET /api/admin/puestos). */
+export interface Puesto {
+  id?: number;
+  nombre: string;
+  departamentoId: number | null;
+  departamentoNombre?: string | null;
+  departamentoActivo?: boolean;
+  rol: string;
+  rolNombre?: string;
+  descripcion?: string | null;
+  activo: boolean;
+  /** Empleados (activos o no) que lo ocupan. */
+  empleados?: number;
+  /** Solo al editarlo: empleados a los que se les actualizó cargo, departamento o rol. */
+  actualizados?: number;
+}
+
 export interface TipoUsuario {
   id: number;
   codigo: string;

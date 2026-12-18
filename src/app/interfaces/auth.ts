@@ -18,7 +18,6 @@ export interface EmpleadoSesion {
   dni: string;
   nombre: string;
   cargo: string;
-  nivel: string;
   rol: string;
   username: string;
   email?: string;

@@ -5,8 +5,7 @@ import { HttpClient, HttpEvent, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { ApiConfigService } from './api-config.service';
 import {
-  AprobacionAutomatica, Pagina, CopiaFeriados, Departamento, EstadoRespaldos, ProgramacionRespaldo, Respaldo, Feriado, Parametro, RolAsistencia, ReglaAprobacion, SaldoEmpleado, SegmentoRed, TipoUsuario, UsuarioAdmin
-} from '../interfaces/admin';
+  AprobacionAutomatica, Pagina, CopiaFeriados, Departamento, EstadoRespaldos, ProgramacionRespaldo, Respaldo, Feriado, Parametro, RolAsistencia, ReglaAprobacion, SaldoEmpleado, SegmentoRed, TipoUsuario, UsuarioAdmin, Puesto } from '../interfaces/admin';
 import { MotivoLicencia, TipoSolicitud } from '../interfaces/solicitud';
 import { ModoEquipo, ModoMarcacion } from '../interfaces/facial';
 import { parametros } from '../utils/filtros';
@@ -92,6 +91,14 @@ export class AdminService {
     return d.id ? this.http.put<Departamento>(`${this.url}/departamentos/${d.id}`, d)
                 : this.http.post<Departamento>(`${this.url}/departamentos`, d);
   }
+
+  // Puestos
+  puestos(): Observable<Puesto[]> { return this.http.get<Puesto[]>(`${this.url}/puestos`); }
+  guardarPuesto(p: Puesto): Observable<Puesto> {
+    return p.id ? this.http.put<Puesto>(`${this.url}/puestos/${p.id}`, p)
+                : this.http.post<Puesto>(`${this.url}/puestos`, p);
+  }
+  eliminarPuesto(id: number): Observable<any> { return this.http.delete(`${this.url}/puestos/${id}`); }
 
   // Roles y reglas de aprobacion
   tiposUsuario(): Observable<TipoUsuario[]> { return this.http.get<TipoUsuario[]>(`${this.url}/tipos-usuario`); }

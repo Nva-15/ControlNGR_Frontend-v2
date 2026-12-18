@@ -1,13 +1,11 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { Pagina } from '../interfaces/admin';
+import { Pagina, Puesto } from '../interfaces/admin';
 import { parametros } from '../utils/filtros';
 import { Observable, map } from 'rxjs';
 import { Empleado, EmpleadoResponse } from '../interfaces/empleado';
 import { ApiConfigService } from './api-config.service';
 import { RolPersonal } from '../interfaces/admin';
-
-export interface PerfilDepartamento { departamentoId: number; cargo: string | null; nivel: string | null; rol: string | null; }
 
 @Injectable({
   providedIn: 'root'
@@ -25,9 +23,9 @@ export class EmpleadosService {
       { params: incluirInactivos ? { incluirInactivos: 'true' } : {} });
   }
 
-  /** Por departamento, el cargo, nivel y rol más comunes de su personal (se proponen al registrar). */
-  perfilesDepartamento(): Observable<PerfilDepartamento[]> {
-    return this.http.get<PerfilDepartamento[]>(`${this.apiUrl}/perfiles-departamento`);
+  /** Puestos que quien consulta puede asignar (activos, de departamentos activos y con un rol que puede dar). */
+  puestos(): Observable<Puesto[]> {
+    return this.http.get<Puesto[]>(`${this.apiUrl}/puestos`);
   }
 
   /** Roles asignables a empleados (codigo, nombre, nivel). */

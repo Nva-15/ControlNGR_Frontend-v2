@@ -167,11 +167,9 @@
     <fieldset>
       <legend class="mb-3 text-sm font-semibold text-stone-900">Datos laborales</legend>
       <div class="grid gap-4 sm:grid-cols-3">
-        <div><label class="label">Cargo <span class="text-red-600">*</span></label><input class="input" formControlName="cargo" [class.campo-error]="invalido('cargo')" />
-          @if (invalido('cargo')) { <p class="field-error">{{ error('cargo') }}</p> }</div>
         <div>
           <label class="label">Departamento</label>
-          <select class="select" formControlName="departamentoId">
+          <select class="select" formControlName="departamentoId" data-depto-empleado>
             <option [ngValue]="null">Sin departamento</option>
             @for (d of departamentosAsignables; track d.id) { <option [ngValue]="d.id" [disabled]="d.activo === false">{{ d.nombre }}{{ d.activo === false ? ' (inactivo)' : '' }}</option> }
           </select>
@@ -179,11 +177,19 @@
             <p class="field-help text-red-600 dark:text-red-400" data-aviso-depto>Su departamento está desactivado: no puede ingresar ni marcar. Elija uno activo para habilitarlo.</p>
           }
         </div>
-        <div>
-          <label class="label">Nivel (organigrama)</label>
-          <select class="select" formControlName="nivel">
-            @for (n of niveles; track n.value) { <option [value]="n.value">{{ n.label }}</option> }
+        <div class="sm:col-span-2">
+          <label class="label">Puesto <span class="text-red-600">*</span></label>
+          <select class="select" formControlName="puestoId" [class.campo-error]="invalido('puestoId')" data-puesto-empleado>
+            <option [ngValue]="null" disabled>{{ puestosDelDepartamento.length ? 'Elija el puesto' : 'Este departamento no tiene puestos disponibles' }}</option>
+            @for (p of puestosDelDepartamento; track p.id) { <option [ngValue]="p.id">{{ p.nombre }}{{ p.activo === false ? ' (inactivo)' : '' }}</option> }
           </select>
+          @if (invalido('puestoId')) { <p class="field-error">{{ error('puestoId') }}</p> }
+          @if (puestoElegido; as p) {
+            <p class="field-help flex flex-wrap items-center gap-1.5" data-rol-del-puesto>Rol en el sistema: <span [class]="rolBadge(p.rol)">{{ p.rolNombre }}</span></p>
+          }
+          @if (esAdmin && !editandoPropio) {
+            <p class="field-help">¿No está el puesto? Créelo en <a routerLink="/admin/puestos" class="font-medium text-vino-700 hover:underline">Puestos</a>.</p>
+          }
         </div>
       </div>
     </fieldset>
@@ -193,11 +199,12 @@
       <div class="grid gap-4 sm:grid-cols-3">
         <div>
           <label class="label">Rol</label>
-          <select class="select" formControlName="rol">
-            @for (r of rolesAsignables; track r.codigo) { <option [value]="r.codigo">{{ r.nombre }}</option> }
-          </select>
-          @if (editandoPropio) { <p class="field-help">Su rol y estado los cambia su jefatura.</p> }
-          @else if (editando && !puedeCambiarRol) { <p class="field-help">Solo gerencia, el administrador o su supervisor cambian roles.</p> }
+          <p class="flex h-10 items-center" data-rol-acceso>
+            @if (puestoElegido; as p) { <span [class]="rolBadge(p.rol)">{{ p.rolNombre }}</span> }
+            @else { <span class="text-sm text-stone-500">Lo define el puesto</span> }
+          </p>
+          @if (editandoPropio) { <p class="field-help">Su puesto y estado los cambia su jefatura.</p> }
+          @else if (editando && !puedeCambiarRol) { <p class="field-help">Solo gerencia, el administrador o su supervisor cambian el puesto.</p> }
         </div>
         @if (gestionaAcceso || editando) {
           <div>
