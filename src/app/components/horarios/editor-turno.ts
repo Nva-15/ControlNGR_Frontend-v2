@@ -17,7 +17,7 @@ export interface DiaEditorTurno {
   etiqueta: string;
   /** Tipo de día actual: normal, descanso, vacaciones, permiso... */
   tipo: string;
-  /** Días por solicitud aprobada: se muestran pero no se cambian. */
+  /** Días por solicitud aprobada o reservados para una compensación: se muestran pero no se cambian. */
   bloqueado?: boolean;
   /** Texto del tipo actual (p. ej. "Vacaciones"). */
   etiquetaTipo?: string;

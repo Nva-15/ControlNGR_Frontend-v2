@@ -58,6 +58,21 @@
 @switch (pestana) {
   <!-- ==================== MIS SOLICITUDES ==================== -->
   @case ('mis-solicitudes') {
+    @if (avisosSinLeer.length) {
+      <div class="alert-info mb-4" data-avisos>
+        <i class="bi bi-bell"></i>
+        <div class="flex-1">
+          <p class="font-medium">Avisos sobre sus solicitudes</p>
+          <ul class="mt-1 space-y-1 text-sm">
+            @for (a of avisosSinLeer; track a.id) {
+              <li><b>{{ a.titulo }}:</b> {{ a.mensaje }} <span class="text-xs text-stone-500">({{ fechaAviso(a.creadoEn) }})</span></li>
+            }
+          </ul>
+          <button type="button" class="btn-secondary btn-sm mt-2" data-avisos-leidos (click)="marcarAvisosLeidos()">
+            <i class="bi bi-check2-all"></i> Marcar como leídos</button>
+        </div>
+      </div>
+    }
     <div class="card">
       <ng-container *ngTemplateOutlet="filtros; context: { conTexto: false }" />
       @if (cargando) {
@@ -89,10 +104,16 @@
                       <span [class]="estadoClase(s.estado)">{{ estadoTexto(s.estado) }}</span>
                       @if (s.urgente && s.estado === 'pendiente') { <span class="badge-red">Urgente</span> }
                       @if (s.motivoEspera && !s.urgente) { <span class="badge-amber" data-espera>En espera{{ s.posicionEspera ? ' · N.º ' + s.posicionEspera : '' }}</span> }
+                      @if (s.reservada) { <span class="badge-blue" data-reservada title="Su día ya está reservado en el horario"><i class="bi bi-hourglass-split"></i> Reservada</span> }
                       @if (s.aprobacionAutomatica && s.estado === 'aprobado') { <span class="badge-blue" title="Aprobada por las reglas del equipo"><i class="bi bi-lightning-charge"></i> Automática</span> }
                     </div>
-                    @if (s.motivoEspera && !s.urgente) {
+                    @if (s.reservada) {
+                      <p class="mt-1 w-56 text-xs text-sky-800">Su día está reservado. Se aprobará al publicarse el horario{{ s.plazoRespuesta ? ' (a más tardar el ' + plazo(s.plazoRespuesta) + ')' : '' }}.</p>
+                    } @else if (s.motivoEspera && !s.urgente) {
                       <p class="mt-1 w-56 text-xs text-amber-800">{{ s.motivoEspera }}. Comuníquese con su supervisor.</p>
+                    }
+                    @if (!s.reservada && s.plazoRespuesta && s.estado === 'pendiente') {
+                      <p class="mt-1 w-56 text-xs text-stone-500" data-plazo>Se decide a más tardar el {{ plazo(s.plazoRespuesta) }}; si no, se rechaza sola.</p>
                     }
                   </td>
                   <td class="text-stone-600">
@@ -315,8 +336,13 @@
                   <p class="font-semibold"><i class="bi bi-exclamation-octagon"></i> Urgente</p>
                   @if (s.motivoUrgencia) { <p class="mt-1">{{ s.motivoUrgencia }}</p> }
                 </div>
+              } @else if (s.reservada) {
+                <p class="text-sm text-sky-800" data-reservada><i class="bi bi-hourglass-split"></i> Reservada en el horario en borrador: se aprobará al publicarlo.</p>
               } @else if (s.motivoEspera) {
                 <p class="text-sm text-amber-800" data-espera><i class="bi bi-hourglass-split"></i> En espera{{ s.posicionEspera ? ' (N.º ' + s.posicionEspera + ')' : '' }}: {{ s.motivoEspera }}</p>
+              }
+              @if (s.plazoRespuesta) {
+                <p class="text-xs text-stone-500" data-plazo><i class="bi bi-clock"></i> Decidir antes del {{ plazo(s.plazoRespuesta) }}{{ s.reservada ? ' (si no, se aprueba sola)' : ' (si no, se rechaza sola)' }}</p>
               }
               @if (tieneConflicto(s)) { <span class="badge-amber"><i class="bi bi-people"></i> Cruce con compañeros</span> }
               @for (ev of s.evidencias; track ev.id) {
@@ -356,6 +382,7 @@
                       <span [class]="estadoClase(s.estado)">{{ estadoTexto(s.estado) }}</span>
                       @if (s.urgente && s.estado === 'pendiente') { <span class="badge-red">Urgente</span> }
                       @if (s.motivoEspera && !s.urgente) { <span class="badge-amber" [title]="s.motivoEspera">En espera</span> }
+                      @if (s.reservada) { <span class="badge-blue"><i class="bi bi-hourglass-split"></i> Reservada</span> }
                       @if (s.aprobacionAutomatica && s.estado === 'aprobado') { <span class="badge-blue"><i class="bi bi-lightning-charge"></i> Automática</span> }
                     </div>
                   </td>
@@ -401,8 +428,10 @@
     </dl>
     @if (s.urgente) {
       <div class="alert-danger mt-5"><i class="bi bi-exclamation-octagon"></i><div><p class="font-medium">Urgencia personal</p><p class="text-sm">{{ s.motivoUrgencia }}</p></div></div>
+    } @else if (s.reservada) {
+      <div class="alert-info mt-5"><i class="bi bi-hourglass-split"></i><div><p class="font-medium">Reservada</p><p class="text-sm">El día ya está reservado en el horario en borrador. Se aprobará al publicarse{{ s.plazoRespuesta ? ' (a más tardar el ' + plazo(s.plazoRespuesta) + ')' : '' }}.</p></div></div>
     } @else if (s.motivoEspera) {
-      <div class="alert-warning mt-5"><i class="bi bi-hourglass-split"></i><div><p class="font-medium">En sala de espera{{ s.posicionEspera ? ' · N.º ' + s.posicionEspera : '' }}</p><p class="text-sm">{{ s.motivoEspera }}</p></div></div>
+      <div class="alert-warning mt-5"><i class="bi bi-hourglass-split"></i><div><p class="font-medium">En sala de espera{{ s.posicionEspera ? ' · N.º ' + s.posicionEspera : '' }}</p><p class="text-sm">{{ s.motivoEspera }}</p>@if (s.plazoRespuesta) {<p class="mt-1 text-xs">Se decide a más tardar el {{ plazo(s.plazoRespuesta) }}; si no, se rechaza sola.</p>}</div></div>
     }
     @if (s.motivo) {
       <div class="mt-5"><p class="label">Comentario del solicitante</p><p class="whitespace-pre-line rounded-lg bg-stone-50 p-3 text-sm">{{ s.motivo }}</p></div>

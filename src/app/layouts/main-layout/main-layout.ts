@@ -164,7 +164,7 @@ export class MainLayoutComponent implements OnInit, OnDestroy {
 
   private badgeSolicitudes(): number {
     if (!this.resumen) return 0;
-    return this.resumen.solicitudesPendientes || 0;
+    return (this.resumen.solicitudesPendientes || 0) + (this.resumen.avisosNuevos || 0);
   }
 
   logout() {

@@ -7,13 +7,14 @@ import { SolicitudesService } from '../../services/solicitudes';
 import { SaldosService } from '../../services/saldos';
 import { NotificationService } from '../../services/notification.service';
 import { NotificacionesService } from '../../services/notificaciones';
+import { AvisoEmpleado } from '../../interfaces/notificacion';
 import { ExportService } from '../../services/export';
 import {
   CuposCompensacion, EstadoSolicitud, Evidencia, HistorialSolicitud, MotivoLicencia, SolicitudResponse, TipoSolicitud
 } from '../../interfaces/solicitud';
 import { DetalleSaldos } from '../../interfaces/saldo';
 import { ModalComponent } from '../shared/modal/modal.component';
-import { dias, fechaCorta, hoyIso, mensajeError } from '../../utils/format';
+import { dias, fechaCorta, horaCorta, hoyIso, mensajeError } from '../../utils/format';
 import { rolLabel } from '../../utils/roles';
 
 type Pestana = 'mis-solicitudes' | 'nueva' | 'aprobar' | 'equipo';
@@ -79,6 +80,11 @@ export class SolicitudesComponent implements OnInit, OnDestroy {
 
   readonly dias = dias;
   readonly fechaCorta = fechaCorta;
+
+  /** "14/01/2027 00:00": hasta cuándo se decide la solicitud. */
+  plazo(iso?: string | null): string {
+    return iso ? `${fechaCorta(iso)} ${horaCorta(iso.substring(11))}` : '';
+  }
   readonly rolLabel = rolLabel;
   readonly hoy = hoyIso();
   readonly maxMb = MAX_MB;
@@ -91,6 +97,7 @@ export class SolicitudesComponent implements OnInit, OnDestroy {
     this.solicitudesService.motivosLicencia().subscribe(m => this.motivosLicencia = m);
     this.cargarSaldos();
     this.cargarMisSolicitudes();
+    this.cargarAvisos();
     this.solicitudesService.rolesACargo().subscribe(r => {
       this.rolesACargo = r;
       if (this.esAprobador) {
@@ -117,6 +124,7 @@ export class SolicitudesComponent implements OnInit, OnDestroy {
   private refrescar() {
     if (this.gestion || this.editando || this.pestana === 'nueva') return;
     this.cargarMisSolicitudes(false);
+    this.cargarAvisos();
     if (this.esAprobador) {
       this.cargarPorAprobar();
       this.cargarEquipo();
@@ -137,6 +145,27 @@ export class SolicitudesComponent implements OnInit, OnDestroy {
       next: d => { this.misSolicitudes = d; this.cargando = false; },
       error: () => this.cargando = false
     });
+  }
+
+  /** Avisos del sistema para el colaborador (compensación reservada, aprobada...). */
+  avisos: AvisoEmpleado[] = [];
+
+  get avisosSinLeer(): AvisoEmpleado[] {
+    return this.avisos.filter(a => !a.leido);
+  }
+
+  cargarAvisos() {
+    this.notificacionesService.avisos().subscribe({ next: a => this.avisos = a, error: () => this.avisos = [] });
+  }
+
+  marcarAvisosLeidos() {
+    this.notificacionesService.marcarAvisosLeidos().subscribe({
+      next: () => this.avisos = this.avisos.map(a => ({ ...a, leido: true }))
+    });
+  }
+
+  fechaAviso(iso: string): string {
+    return `${fechaCorta(iso)} ${horaCorta(iso.substring(11))}`;
   }
 
   cargarPorAprobar() {

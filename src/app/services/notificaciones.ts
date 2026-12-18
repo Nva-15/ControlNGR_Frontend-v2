@@ -2,7 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { BehaviorSubject, Observable, of } from 'rxjs';
 import { catchError, tap } from 'rxjs/operators';
-import { NotificacionResumen } from '../interfaces/notificacion';
+import { AvisoEmpleado, NotificacionResumen } from '../interfaces/notificacion';
 import { ApiConfigService } from './api-config.service';
 
 @Injectable({ providedIn: 'root' })
@@ -25,6 +25,23 @@ export class NotificacionesService {
         return of(null as any);
       })
     );
+  }
+
+  /** Avisos del colaborador (los más recientes primero). */
+  avisos(): Observable<AvisoEmpleado[]> {
+    return this.http.get<AvisoEmpleado[]>(`${this.apiUrl}/avisos`);
+  }
+
+  marcarAvisoLeido(id: number): Observable<unknown> {
+    return this.http.post(`${this.apiUrl}/avisos/${id}/leido`, {});
+  }
+
+  /** Marca todos los avisos como leídos y deja de contarlos en el menú. */
+  marcarAvisosLeidos(): Observable<unknown> {
+    return this.http.post(`${this.apiUrl}/avisos/leidos`, {}).pipe(tap(() => {
+      const actual = this.resumenSubject.getValue();
+      if (actual) this.resumenSubject.next({ ...actual, avisosNuevos: 0 });
+    }));
   }
 
   getResumenActual(): NotificacionResumen | null {

@@ -165,6 +165,10 @@ export interface AprobacionAutomatica {
   maximoPorEmpleado: number;
   minimoEnTurno: number;
   antelacionHoras: number;
+  /** Horas antes de la fecha pedida en que la solicitud debe estar decidida. */
+  plazoRespuestaHoras: number;
+  /** Horas antes de la fecha pedida en que se recuerda al supervisor (0 = sin recordatorio). */
+  recordatorioHoras: number;
   alLlenarse: 'ESPERA' | 'RECHAZO';
   promoverEspera: boolean;
   actualizadoEn?: string | null;

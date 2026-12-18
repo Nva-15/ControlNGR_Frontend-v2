@@ -77,7 +77,7 @@ export interface DetalleHorarioDia {
   tipoDia?: string;        // normal, descanso, vacaciones, permiso, compensado
   turno?: string;          // manana, tarde
   funciones?: string[];    // códigos de funciones de turno (SP, PRE...)
-  origenTipoDia?: string;  // "manual" | "solicitud_aprobada" | "sin_horario_base"
+  origenTipoDia?: string;  // "manual" | "solicitud_aprobada" | "reserva_solicitud" | "sin_horario_base"
   solicitudId?: number;    // ID de solicitud si viene de una aprobada
   esHoy?: boolean;         // true si es el día actual
 }
@@ -110,6 +110,7 @@ export interface HorarioSemanalResponse {
   totalVacaciones?: number;
   colaboradoresAgregados?: number; // al copiar: quienes no estaban en la semana origen
   feriados?: Record<string, string>; // feriados de la semana: fecha → descripción
+  avisos?: string[]; // tras editar: días reservados que no se cambiaron y días bajo la cobertura mínima
 }
 
 // Lista resumida de semanas (para selector)

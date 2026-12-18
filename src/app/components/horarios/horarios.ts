@@ -523,6 +523,14 @@ export class HorariosComponent implements OnInit, OnDestroy {
         this.semanaSeleccionada = semana;
         this.notification.success(`Estado cambiado a "${nuevoEstado}"`, 'Éxito');
         this.cargarSemanas();
+        // Al publicar, las compensaciones reservadas se aprueban: se recarga para verlas
+        if (nuevoEstado === 'activo') {
+          const reservas = this.contarReservas(semana);
+          if (reservas > 0) {
+            this.notification.info(`Se aprobaron ${reservas} compensación(es) reservada(s) de esta semana.`, 'Compensaciones', 7000);
+          }
+          this.seleccionarSemana(semana.id);
+        }
       },
       error: (err) => {
         this.notification.error(err || 'Error al cambiar estado', 'Error');
@@ -572,7 +580,7 @@ export class HorariosComponent implements OnInit, OnDestroy {
       if (!d) continue; // aún no formaba parte de la semana (ingresó después)
       dias.push({
         ...this.diaEditor(f, `${this.diasLabels[d.diaSemana] || d.diaSemana} ${this.formatFechaCorta(f)}`, d,
-          d.origenTipoDia === 'solicitud_aprobada'),
+          this.esDiaDeSolicitud(d)),
         feriado: this.feriadoDe(f) || undefined
       });
     }
@@ -621,10 +629,38 @@ export class HorariosComponent implements OnInit, OnDestroy {
     });
   }
 
+  /** Día que viene de una solicitud (aprobada o reservada): no se edita. */
+  esDiaDeSolicitud(d?: Partial<DetalleHorarioDia> | null): boolean {
+    return d?.origenTipoDia === 'solicitud_aprobada' || d?.origenTipoDia === 'reserva_solicitud';
+  }
+
+  /** Día reservado para una compensación pendiente (se aprueba al publicar la semana). */
+  esReserva(d?: Partial<DetalleHorarioDia> | null): boolean {
+    return d?.origenTipoDia === 'reserva_solicitud';
+  }
+
+  private contarReservas(semana: HorarioSemanalResponse): number {
+    const ids = new Set<number>();
+    for (const e of semana.empleados || []) {
+      for (const d of Object.values(e.dias || {})) {
+        if (this.esReserva(d) && d?.solicitudId) ids.add(d.solicitudId);
+      }
+    }
+    return ids.size;
+  }
+
+  /** Avisos del servidor tras editar: días reservados que no se cambiaron y días bajo la cobertura mínima. */
+  private mostrarAvisos(semana: HorarioSemanalResponse) {
+    for (const aviso of semana.avisos || []) {
+      this.notification.warning(aviso, aviso.startsWith('Cobertura') ? 'Cobertura mínima' : 'Día reservado', 9000);
+    }
+  }
+
   private diaEditor(clave: string, etiqueta: string, d: Partial<DetalleHorarioDia>, bloqueado: boolean): DiaEditorTurno {
     const tipo = d.tipoDia || 'normal';
     return {
-      clave, etiqueta, tipo, bloqueado, etiquetaTipo: this.getTipoDiaLabel(tipo),
+      clave, etiqueta, tipo, bloqueado,
+      etiquetaTipo: this.esReserva(d) ? 'Compensación reservada' : this.getTipoDiaLabel(tipo),
       turno: d.turno, horaEntrada: d.horaEntrada, horaSalida: d.horaSalida,
       horaAlmuerzoInicio: d.horaAlmuerzoInicio, horaAlmuerzoFin: d.horaAlmuerzoFin, funciones: d.funciones
     };
@@ -685,6 +721,7 @@ export class HorariosComponent implements OnInit, OnDestroy {
       next: semana => {
         this.notification.success(payload.guardarComoBase
           ? 'Semana y horario base guardados' : 'Semana guardada', 'Éxito');
+        this.mostrarAvisos(semana);
         this.semanaSeleccionada = semana;
         this.aplicarFiltros();
         this.cerrarEditor();
@@ -699,6 +736,11 @@ export class HorariosComponent implements OnInit, OnDestroy {
   /** Formulario de un solo día. */
   abrirEditorDia(empleado: EmpleadoHorarioSemanal, dia: DetalleHorarioDia) {
     if (!this.tienePermiso()) return;
+    if (this.esReserva(dia)) {
+      this.notification.warning('Este día está reservado para una compensación: no se le asigna turno. '
+        + 'Se aprobará al publicar la semana; si corresponde, decídala en Solicitudes → Por aprobar.', 'Día reservado');
+      return;
+    }
     if (dia.origenTipoDia === 'solicitud_aprobada') {
       this.notification.warning('Este día está asignado por una solicitud aprobada. Para modificarlo, primero debe rechazar la solicitud.', 'Aviso');
       return;
@@ -773,7 +815,7 @@ export class HorariosComponent implements OnInit, OnDestroy {
       for (const [fecha, seleccionado] of Object.entries(this.diasSeleccionados)) {
         if (seleccionado) {
           const dia = this.empleadoEditando.dias[fecha];
-          if (dia?.id && dia.id !== this.diaEditando.id && dia.origenTipoDia !== 'solicitud_aprobada') {
+          if (dia?.id && dia.id !== this.diaEditando.id && !this.esDiaDeSolicitud(dia)) {
             detalleIds.push(dia.id);
           }
         }
@@ -785,6 +827,7 @@ export class HorariosComponent implements OnInit, OnDestroy {
       this.horariosService.actualizarMultiplesDias(detalleIds, payload).subscribe({
         next: (semana) => {
           this.notification.success(`Horario aplicado a ${detalleIds.length} días`, 'Éxito');
+          this.mostrarAvisos(semana);
           this.semanaSeleccionada = semana;
           this.aplicarFiltros();
           this.cerrarModal();
@@ -799,6 +842,7 @@ export class HorariosComponent implements OnInit, OnDestroy {
       this.horariosService.actualizarDetalleDia(this.diaEditando.id, payload).subscribe({
         next: (semana) => {
           this.notification.success('Horario actualizado correctamente', 'Éxito');
+          this.mostrarAvisos(semana);
           this.semanaSeleccionada = semana;
           this.aplicarFiltros();
           this.cerrarModal();
@@ -888,7 +932,7 @@ export class HorariosComponent implements OnInit, OnDestroy {
 
     for (const [fecha, dia] of Object.entries(this.empleadoEditando.dias)) {
       // Excluir el día que se está editando y los días con solicitud aprobada
-      if (dia && dia.id !== this.diaEditando.id && dia.origenTipoDia !== 'solicitud_aprobada') {
+      if (dia && dia.id !== this.diaEditando.id && !this.esDiaDeSolicitud(dia)) {
         const label = `${this.diasLabels[dia.diaSemana] || dia.diaSemana} ${this.formatFechaCorta(fecha)}`;
         this.otrosDiasDisponibles.push({ fecha, dia, label });
       }

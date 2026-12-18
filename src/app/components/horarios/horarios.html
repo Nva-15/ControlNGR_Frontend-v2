@@ -142,6 +142,9 @@
                             (click)="dia && editarDia(emp, dia)">
                       @if (dia?.origenTipoDia === 'solicitud_aprobada') {
                         <i class="bi bi-bookmark-check-fill absolute right-1 top-1 text-[10px] text-emerald-600" title="Asignado por solicitud aprobada"></i>
+                      } @else if (esReserva(dia)) {
+                        <i class="bi bi-hourglass-split absolute right-1 top-1 text-[10px] text-sky-700" data-reservado
+                           title="Reservado para una compensación: se aprueba al publicar la semana. No se le asigna turno."></i>
                       }
                       @if (!dia) {
                         <span>—</span>
@@ -156,6 +159,9 @@
                           <span class="text-[10px] font-semibold leading-tight text-sky-700" data-funciones-celda
                                 [title]="nombresFunciones(dia)">{{ textoFunciones(dia) }}</span>
                         }
+                      } @else if (esReserva(dia)) {
+                        <i class="bi" [class]="getTipoDiaIcon(dia.tipoDia)"></i>
+                        <span class="mt-0.5 font-medium">Reservado</span>
                       } @else {
                         <i class="bi" [class]="getTipoDiaIcon(dia.tipoDia)"></i>
                         <span class="mt-0.5 font-medium">{{ getTipoDiaLabel(dia.tipoDia) }}</span>
@@ -180,7 +186,8 @@
   </div>
   @if (tienePermiso()) {
     <p class="field-help mt-3"><i class="bi bi-info-circle"></i> Haga clic en una celda para editar la semana del colaborador.
-      Los días con <i class="bi bi-bookmark-check-fill text-emerald-600"></i> vienen de una solicitud aprobada.
+      Los días con <i class="bi bi-bookmark-check-fill text-emerald-600"></i> vienen de una solicitud aprobada y los
+      <i class="bi bi-hourglass-split text-sky-700"></i> están reservados para una compensación (se aprueba al publicar la semana; no se les asigna turno).
       @if (funcionesTurno.length) {
         Funciones: @for (f of funcionesTurno; track f.codigo) { <b>{{ f.codigo }}</b> {{ f.nombre }}{{ $last ? '.' : ' · ' }} }
       }</p>

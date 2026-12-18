@@ -63,6 +63,10 @@ export interface SolicitudResponse {
   /** Por qué no se aprobó sola (sala de espera); solo mientras está pendiente */
   motivoEspera?: string;
   posicionEspera?: number;
+  /** Compensación reservada en un horario en borrador: se aprobará al publicarse. */
+  reservada?: boolean;
+  /** Hasta cuándo se decide (ISO), solo pendientes de equipos con aprobación automática. */
+  plazoRespuesta?: string | null;
   aprobacionAutomatica?: boolean;
   evidencias: Evidencia[];
 }
