@@ -6,6 +6,14 @@ import { Observable, map } from 'rxjs';
 import { Empleado, EmpleadoResponse } from '../interfaces/empleado';
 import { ApiConfigService } from './api-config.service';
 import { RolPersonal } from '../interfaces/admin';
+import { EstiloOrganigrama } from '../utils/organigrama';
+
+/** Departamento en listas y filtros, con cómo se dibuja en el organigrama. */
+export interface DepartamentoLista extends EstiloOrganigrama {
+  id: number;
+  nombre: string;
+  activo?: boolean;
+}
 
 @Injectable({
   providedIn: 'root'
@@ -18,8 +26,8 @@ export class EmpleadosService {
   }
 
   /** Departamentos activos; con incluirInactivos también los desactivados (para filtrar a su personal). */
-  departamentos(incluirInactivos = false): Observable<{ id: number; nombre: string; activo?: boolean }[]> {
-    return this.http.get<{ id: number; nombre: string; activo?: boolean }[]>(`${this.apiUrl}/departamentos`,
+  departamentos(incluirInactivos = false): Observable<DepartamentoLista[]> {
+    return this.http.get<DepartamentoLista[]>(`${this.apiUrl}/departamentos`,
       { params: incluirInactivos ? { incluirInactivos: 'true' } : {} });
   }
 

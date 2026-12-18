@@ -29,6 +29,11 @@ export interface Departamento {
   descripcion?: string;
   responsableId?: number | null;
   activo: boolean;
+  /** Organigrama: fila (PRINCIPAL o SECUNDARIA), posición, color e ícono de su tarjeta. */
+  organigramaFila?: 'PRINCIPAL' | 'SECUNDARIA';
+  organigramaOrden?: number | null;
+  organigramaColor?: string | null;
+  organigramaIcono?: string | null;
   /** Solo al reactivarlo: colaboradores que volvieron a los horarios en ese momento. */
   incorporadosAlHorario?: number | null;
   /** Solo al reactivarlo: periodos de vacaciones abonados en ese momento. */

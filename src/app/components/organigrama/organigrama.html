@@ -71,10 +71,15 @@
       </div>
       @if (equiposVisibles.length) {
         <div class="mx-auto h-6 w-px bg-stone-300" aria-hidden="true"></div>
-        @if (filaPrincipal.length === 3) {
-          <div class="hidden xl:block" aria-hidden="true">
+        @if (bajadas.length === 3) {
+          <div class="hidden xl:block" aria-hidden="true" data-bajadas="3">
             <div class="mx-[16.66%] h-px bg-stone-300"></div>
-            <div class="grid grid-cols-3 gap-5"><span class="org-bajada"></span><span class="org-bajada"></span><span class="org-bajada"></span></div>
+            <div class="grid grid-cols-3 gap-5">@for (b of bajadas; track b) { <span class="org-bajada"></span> }</div>
+          </div>
+        } @else if (bajadas.length === 2) {
+          <div class="hidden md:block" aria-hidden="true" data-bajadas="2">
+            <div class="mx-[25%] h-px bg-stone-300"></div>
+            <div class="grid grid-cols-2 gap-5">@for (b of bajadas; track b) { <span class="org-bajada"></span> }</div>
           </div>
         }
       }
@@ -82,16 +87,19 @@
 
     <!-- Equipos -->
     @if (filaPrincipal.length) {
-      <div class="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
+      <div class="grid gap-5" [class]="columnasPrincipal" data-fila="principal">
         @for (eq of filaPrincipal; track eq.departamento) {
           <ng-container [ngTemplateOutlet]="tarjeta" [ngTemplateOutletContext]="{ $implicit: eq }" />
         }
       </div>
     }
     @if (filaSecundaria.length) {
-      <div class="mt-5 grid gap-5 md:grid-cols-2">
-        @for (eq of filaSecundaria; track eq.departamento) {
-          <ng-container [ngTemplateOutlet]="tarjeta" [ngTemplateOutletContext]="{ $implicit: eq }" />
+      <div class="grid gap-5 md:grid-cols-2" [class.mt-5]="filaPrincipal.length" data-fila="secundaria">
+        @for (eq of filaSecundaria; track eq.departamento; let ultimo = $last, i = $index) {
+          <!-- Si quedan impares, el último ocupa todo el ancho en vez de dejar un hueco -->
+          <div class="grid" [class]="ultimo && i % 2 === 0 ? 'md:col-span-2' : ''">
+            <ng-container [ngTemplateOutlet]="tarjeta" [ngTemplateOutletContext]="{ $implicit: eq }" />
+          </div>
         }
       </div>
     }

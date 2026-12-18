@@ -9,25 +9,12 @@ import { ROLES, rolBadge, rolLabel } from '../../utils/roles';
 import { normalizar } from '../../utils/filtros';
 import { fotoUrl } from '../../utils/format';
 import { ApiConfigService } from '../../services/api-config.service';
+import { DepartamentoLista } from '../../services/empleados';
+import { colorOrganigrama, esFilaPrincipal, iconoOrganigrama } from '../../utils/organigrama';
+import { forkJoin } from 'rxjs';
 
-/** Orden de los equipos: primero las áreas con más personal (Soporte, HD, NOC), debajo Back Office y Almacén. */
-const ORDEN_EQUIPOS = ['soporte tecnico', 'hd', 'noc', 'back office', 'tiendas y almacen de sistemas'];
-
-/** Color e ícono de cada área (los departamentos nuevos usan el estilo neutro). */
-const ESTILO_EQUIPO: Record<string, { color: string; icono: string; titulo?: string }> = {
-  'soporte tecnico': { color: '#9b1437', icono: 'bi-tools' },
-  'hd': { color: '#2563eb', icono: 'bi-headset', titulo: 'HD · Help Desk' },
-  'noc': { color: '#0f766e', icono: 'bi-broadcast' },
-  'back office': { color: '#b45309', icono: 'bi-folder2-open' },
-  'tiendas y almacen de sistemas': { color: '#7e22ce', icono: 'bi-box-seam' },
-};
-const ESTILO_NEUTRO = { color: '#78716c', icono: 'bi-building' };
+const NEUTRO = '#78716c';
 const ALTA_DIRECCION: string[] = [ROLES.DIRECTOR, ROLES.GERENTE, ROLES.JEFE];
-
-function ordenEquipo(departamento: string): number {
-  const i = ORDEN_EQUIPOS.indexOf(normalizar(departamento).trim());
-  return i === -1 ? ORDEN_EQUIPOS.length : i;
-}
 
 /** Líderes técnicos primero, luego por nombre. */
 function porLiderazgo(a: EmpleadoResponse, b: EmpleadoResponse): number {
@@ -42,6 +29,8 @@ interface Nivel {
 
 interface Equipo {
   departamento: string;
+  principal: boolean;
+  orden: number;
   titulo: string;
   color: string;
   icono: string;
@@ -84,10 +73,11 @@ export class OrganigramaComponent implements OnInit {
   totalSupervisores = 0;
 
   ngOnInit() {
-    this.empService.getEmpleados().subscribe({
-      next: (data) => {
+    // Un departamento desactivado no se dibuja: los demás ocupan su lugar
+    forkJoin({ empleados: this.empService.getEmpleados(), departamentos: this.empService.departamentos() }).subscribe({
+      next: ({ empleados: data, departamentos }) => {
         const activos = data.filter(e => e.activo !== false && e.departamentoActivo !== false).sort((a, b) => a.nombre.localeCompare(b.nombre));
-        this.construir(activos);
+        this.construir(activos, departamentos);
         this.calcularCumpleanos(activos);
         this.cargando = false;
       },
@@ -95,10 +85,12 @@ export class OrganigramaComponent implements OnInit {
     });
   }
 
-  private construir(empleados: EmpleadoResponse[]) {
+  private construir(empleados: EmpleadoResponse[], departamentos: DepartamentoLista[]) {
     const rol = (e: EmpleadoResponse) => (e.rol || '').toLowerCase();
     const deptoDe = (e: EmpleadoResponse) => e.departamentoNombre || 'Sin departamento';
     const deptosEquipo = new Set(empleados.filter(e => !ALTA_DIRECCION.includes(rol(e))).map(deptoDe));
+    // El departamento de la dirección y la gerencia es la cabecera del área, no un equipo
+    const deptosDireccion = new Set(empleados.filter(e => rol(e) === ROLES.DIRECTOR || rol(e) === ROLES.GERENTE).map(deptoDe));
     const almacen = [...deptosEquipo].find(d => normalizar(d).includes('almacen'));
 
     // Gestores y jefaturas que dirigen un equipo se muestran dentro de él, como "Gestión"
@@ -106,7 +98,7 @@ export class OrganigramaComponent implements OnInit {
       if (rol(e) === ROLES.GESTOR) return deptoDe(e);
       if (rol(e) !== ROLES.JEFE) return null;
       if (almacen && normalizar(e.cargo).includes('almacen')) return almacen;
-      return deptosEquipo.has(deptoDe(e)) && ordenEquipo(deptoDe(e)) < ORDEN_EQUIPOS.length ? deptoDe(e) : null;
+      return deptosEquipo.has(deptoDe(e)) && !deptosDireccion.has(deptoDe(e)) ? deptoDe(e) : null;
     };
 
     const de = (r: string) => empleados.filter(e => rol(e) === r && !equipoQueGestiona(e));
@@ -138,20 +130,23 @@ export class OrganigramaComponent implements OnInit {
       }
     }
 
+    const porNombre = new Map(departamentos.map(d => [d.nombre, d]));
     this.equipos = [...grupos.entries()]
       .map(([departamento, g]) => {
-        const estilo = ESTILO_EQUIPO[normalizar(departamento).trim()];
+        const d = porNombre.get(departamento);
         return {
           departamento,
-          titulo: estilo?.titulo || departamento,
-          color: (estilo || ESTILO_NEUTRO).color,
-          icono: (estilo || ESTILO_NEUTRO).icono,
+          principal: esFilaPrincipal(d),
+          orden: d?.organigramaOrden ?? Number.MAX_SAFE_INTEGER,
+          titulo: departamento,
+          color: d ? colorOrganigrama(d) : NEUTRO,
+          icono: iconoOrganigrama(d),
           etiquetaLideres: g.gestion && g.supervision ? 'Supervisión y gestión' : g.gestion ? 'Gestión' : 'Supervisión',
           lideres: g.lideres.sort((a, b) => a.nombre.localeCompare(b.nombre)),
           personas: g.personas.sort(porLiderazgo),
         };
       })
-      .sort((a, b) => ordenEquipo(a.departamento) - ordenEquipo(b.departamento)
+      .sort((a, b) => Number(b.principal) - Number(a.principal) || a.orden - b.orden
         || a.departamento.localeCompare(b.departamento));
 
     this.totalPersonas = empleados.length;
@@ -177,18 +172,30 @@ export class OrganigramaComponent implements OnInit {
       .filter(eq => eq.lideres.length || eq.personas.length);
   }
 
-  /** Primera fila: las tres áreas principales; debajo, el resto en tarjetas más anchas. */
+  /** Fila principal (bajo la jefatura) y secundaria, según lo configurado en Departamentos. */
   get filaPrincipal(): Equipo[] {
-    return this.equiposVisibles.filter(eq => ordenEquipo(eq.departamento) < 3);
+    return this.equiposVisibles.filter(eq => eq.principal);
   }
 
   get filaSecundaria(): Equipo[] {
-    return this.equiposVisibles.filter(eq => ordenEquipo(eq.departamento) >= 3);
+    return this.equiposVisibles.filter(eq => !eq.principal);
+  }
+
+  /** Columnas de la fila principal: tantas como equipos, hasta 3, para que no queden huecos. */
+  get columnasPrincipal(): string {
+    const n = this.filaPrincipal.length;
+    return n >= 3 ? 'md:grid-cols-2 xl:grid-cols-3' : n === 2 ? 'md:grid-cols-2' : '';
+  }
+
+  /** Bajadas desde la jefatura hasta cada equipo de la fila principal (cuando caben en una sola fila). */
+  get bajadas(): number[] {
+    const n = this.filaPrincipal.length;
+    return n === 2 || n === 3 ? Array.from({ length: n }, (_, i) => i) : [];
   }
 
   /** Vista de lista: todos, en el orden del organigrama. */
   get lista(): { p: EmpleadoResponse; equipo: string; color: string }[] {
-    const franja = this.nivelesVisibles.flatMap(n => n.personas.map(p => ({ p, equipo: n.titulo, color: '#78716c' })));
+    const franja = this.nivelesVisibles.flatMap(n => n.personas.map(p => ({ p, equipo: n.titulo, color: NEUTRO })));
     const equipos = this.equiposVisibles.flatMap(eq =>
       [...eq.lideres, ...eq.personas].map(p => ({ p, equipo: eq.titulo, color: eq.color })));
     return [...franja, ...equipos];
@@ -217,7 +224,7 @@ export class OrganigramaComponent implements OnInit {
     const eq = this.equipos.find(e => e.lideres.some(x => x.id === p.id) || e.personas.some(x => x.id === p.id));
     if (eq) return { titulo: eq.titulo, color: eq.color };
     const nivel = this.niveles.find(n => n.personas.some(x => x.id === p.id));
-    return nivel ? { titulo: nivel.titulo, color: ESTILO_NEUTRO.color } : null;
+    return nivel ? { titulo: nivel.titulo, color: NEUTRO } : null;
   }
 
   /** Esc o clic fuera: primero se cierra la foto ampliada, luego la ficha. */
