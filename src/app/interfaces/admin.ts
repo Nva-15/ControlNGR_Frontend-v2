@@ -31,6 +31,8 @@ export interface Departamento {
   activo: boolean;
   /** Solo al reactivarlo: colaboradores que volvieron a los horarios en ese momento. */
   incorporadosAlHorario?: number | null;
+  /** Solo al reactivarlo: periodos de vacaciones abonados en ese momento. */
+  vacacionesAbonadas?: number | null;
 }
 
 export interface TipoUsuario {
