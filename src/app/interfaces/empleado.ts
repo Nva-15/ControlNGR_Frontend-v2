@@ -46,4 +46,6 @@ export interface EmpleadoResponse {
   usuarioActivo?: boolean;
   departamentoId?: number | null;
   departamentoNombre?: string | null;
+  /** false si su departamento está desactivado (no ingresa ni marca, y no sale en el organigrama). */
+  departamentoActivo?: boolean;
 }

@@ -6,6 +6,9 @@ import { NotificationService } from '../../../services/notification.service';
 import { Departamento } from '../../../interfaces/admin';
 import { ModalComponent } from '../../shared/modal/modal.component';
 import { mensajeError } from '../../../utils/format';
+import { ROLES } from '../../../utils/roles';
+
+const LIDERES: string[] = [ROLES.DIRECTOR, ROLES.GERENTE, ROLES.JEFE, ROLES.SUPERVISOR, ROLES.GESTOR];
 
 @Component({
   selector: 'app-admin-departamentos',
@@ -22,7 +25,7 @@ import { mensajeError } from '../../../utils/format';
           <tbody>
             @for (d of departamentos; track d.id) {
               <tr>
-                <td class="font-medium">{{ d.nombre }}@if (!d.activo) { <span class="badge-gray ml-2" data-inactivo>Inactivo</span> }</td>
+                <td class="font-medium">{{ d.nombre }}@if (!d.activo) { <span class="badge-red ml-2" data-inactivo title="Su personal no puede ingresar ni marcar asistencia"><i class="bi bi-slash-circle"></i> Inactivo</span> }</td>
                 <td class="text-stone-600">{{ d.descripcion }}</td>
                 <td>{{ nombreEmpleado(d.responsableId) }}</td>
                 <td class="tabular-nums">{{ cantidad(d.id) }}</td>
@@ -47,6 +50,15 @@ import { mensajeError } from '../../../utils/format';
             </select>
           </div>
           <label class="flex items-center gap-2 text-sm"><input type="checkbox" class="checkbox" [(ngModel)]="f.activo" /> Activo</label>
+          @if (!f.activo) {
+            <div class="alert-danger" data-aviso-inactivo>
+              <i class="bi bi-exclamation-octagon"></i>
+              <p class="text-sm">Con el departamento desactivado, su personal no puede ingresar al sistema ni marcar asistencia,
+                no aparece en el organigrama ni en los horarios, y sus solicitudes pendientes quedan en pausa.
+                Al activarlo de nuevo todos recuperan el acceso.
+                @if (f.id && cantidad(f.id)) { <b>Afecta a {{ cantidad(f.id) }} colaborador(es) activo(s).</b> }</p>
+            </div>
+          }
         </div>
       }
       <div footer class="flex gap-2">
@@ -78,8 +90,29 @@ export class AdminDepartamentosComponent implements OnInit {
     this.form = d ? { ...d } : { nombre: '', descripcion: '', responsableId: null, activo: true };
   }
 
-  guardar() {
+  /** Jefaturas y supervisión del departamento: se nombran al desactivarlo para que no se bloqueen por error. */
+  private lideres(id: number): string[] {
+    return this.empleados.filter(e => e.departamentoId === id && LIDERES.includes((e.rol || '').toLowerCase()))
+      .map(e => `${e.nombre} (${e.rol})`);
+  }
+
+  async guardar() {
     if (!this.form) return;
+    const antes = this.departamentos.find(d => d.id === this.form!.id);
+    if (this.form.id && antes?.activo && !this.form.activo) {
+      const n = this.cantidad(this.form.id);
+      const lideres = this.lideres(this.form.id);
+      const ok = await this.notification.confirm({
+        title: `Desactivar ${this.form.nombre}`,
+        message: (n
+          ? `${n} colaborador(es) activo(s) no podrán ingresar al sistema ni marcar asistencia hasta que lo active de nuevo.`
+          : 'No tiene colaboradores activos. Quien se asigne luego no podrá ingresar ni marcar hasta que lo active de nuevo.')
+          + (lideres.length ? ` También se bloquea a: ${lideres.join(', ')}.` : ''),
+        confirmText: 'Desactivar',
+        type: 'danger'
+      });
+      if (!ok) return;
+    }
     this.admin.guardarDepartamento(this.form).subscribe({
       next: () => { this.form = null; this.notification.success('Departamento guardado.'); this.cargar(); },
       error: e => this.notification.error(mensajeError(e))

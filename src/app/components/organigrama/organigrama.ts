@@ -86,7 +86,7 @@ export class OrganigramaComponent implements OnInit {
   ngOnInit() {
     this.empService.getEmpleados().subscribe({
       next: (data) => {
-        const activos = data.filter(e => e.activo !== false).sort((a, b) => a.nombre.localeCompare(b.nombre));
+        const activos = data.filter(e => e.activo !== false && e.departamentoActivo !== false).sort((a, b) => a.nombre.localeCompare(b.nombre));
         this.construir(activos);
         this.calcularCumpleanos(activos);
         this.cargando = false;
