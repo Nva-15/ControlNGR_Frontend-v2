@@ -33,6 +33,22 @@ server {
     # Evidencias de hasta 10 MB (el backend valida el limite real)
     client_max_body_size 12m;
 
+    # ---------- Subir un respaldo (ZIP de hasta 4 GB) ----------
+    # Solo esta ruta admite archivos grandes; se envía al backend mientras llega (sin copiarlo antes a disco)
+    location = /api/admin/respaldos/subir {
+        client_max_body_size 4g;
+        proxy_request_buffering off;
+        proxy_pass ${BACKEND_URL};
+        proxy_http_version 1.1;
+        proxy_set_header Host $http_host;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-Proto https;
+        proxy_send_timeout 600s;
+        proxy_read_timeout 600s;
+        include /etc/nginx/snippets/security-headers.conf;
+    }
+
     # ---------- API ----------
     location /api/ {
         proxy_pass ${BACKEND_URL};

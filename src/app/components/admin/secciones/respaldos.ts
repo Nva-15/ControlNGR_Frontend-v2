@@ -1,18 +1,21 @@
 import { Component, OnDestroy, OnInit, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { HttpEventType } from '@angular/common/http';
 import { saveAs } from 'file-saver';
 import { AdminService } from '../../../services/admin';
 import { NotificationService } from '../../../services/notification.service';
 import { EstadoRespaldos, FrecuenciaRespaldo, ProgramacionRespaldo, Respaldo } from '../../../interfaces/admin';
+import { MantenimientoService } from '../../../services/mantenimiento.service';
+import { ModalComponent } from '../../shared/modal/modal.component';
 import { mensajeError } from '../../../utils/format';
 
 const DIAS = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'];
 
-/** Respaldos de la base de datos: programación automática, respaldo inmediato e historial. */
+/** Respaldos de la base de datos: programación automática, respaldo inmediato, subir, restaurar e historial. */
 @Component({
   selector: 'app-admin-respaldos',
   standalone: true,
-  imports: [FormsModule],
+  imports: [FormsModule, ModalComponent],
   template: `
     @if (!estado) {
       <div class="flex justify-center py-12"><span class="spinner"></span></div>
@@ -95,8 +98,9 @@ const DIAS = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', '
           </div>
         </section>
 
+        <div class="space-y-6 lg:col-span-2">
         <!-- Respaldo inmediato -->
-        <section class="card lg:col-span-2">
+        <section class="card">
           <div class="card-header">
             <h3 class="card-title"><i class="bi bi-database-down text-vino-700"></i> Respaldo ahora</h3>
           </div>
@@ -117,6 +121,29 @@ const DIAS = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', '
             </div>
           </div>
         </section>
+
+        <!-- Subir un respaldo -->
+        <section class="card">
+          <div class="card-header">
+            <h3 class="card-title"><i class="bi bi-cloud-upload text-vino-700"></i> Subir un respaldo</h3>
+          </div>
+          <div class="card-body space-y-4">
+            <p class="text-sm text-stone-600">Suba el ZIP de un respaldo de Control NGR (por ejemplo, de otro servidor) para poder restaurarlo. Se agrega a la tabla.</p>
+            <input #archivoZip type="file" accept=".zip,application/zip" class="hidden" data-archivo-zip (change)="subir(archivoZip)" />
+            @if (subida !== null) {
+              <div class="space-y-1" data-subiendo>
+                <div class="flex justify-between text-xs text-stone-600"><span>{{ subida < 100 ? 'Subiendo…' : 'Validando el respaldo…' }}</span><span class="tabular-nums">{{ subida }}%</span></div>
+                <div class="h-2 overflow-hidden rounded-full bg-stone-100"><div class="h-full rounded-full bg-vino-600 transition-all" [style.width.%]="subida"></div></div>
+              </div>
+            } @else {
+              <button type="button" class="btn-secondary w-full" data-subir-respaldo [disabled]="estado.enCurso" (click)="archivoZip.click()">
+                <i class="bi bi-file-earmark-zip"></i> Elegir archivo .zip
+              </button>
+            }
+            <p class="text-xs text-stone-500">No se aceptan respaldos de una versión más nueva del sistema@if (estado.versionBd) { (base v{{ estado.versionBd }})}.</p>
+          </div>
+        </section>
+        </div>
       </div>
 
       <!-- Historial -->
@@ -137,10 +164,15 @@ const DIAS = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', '
                     <td class="whitespace-nowrap">
                       <p class="font-medium">{{ fechaHora(r.iniciadoEn) }}</p>
                       <p class="font-mono text-[11px] text-stone-400">{{ r.archivo }}</p>
+                      @if (r.tipo === 'SUBIDO' && r.mensaje) { <p class="text-xs text-stone-500">{{ r.mensaje }}</p> }
                     </td>
                     <td>
-                      @if (r.tipo === 'PROGRAMADO') { <span class="badge-blue"><i class="bi bi-calendar-check"></i> Automático</span> }
-                      @else { <span class="badge-gray" [title]="r.creadoPor || ''"><i class="bi bi-hand-index"></i> Manual</span> }
+                      @switch (r.tipo) {
+                        @case ('PROGRAMADO') { <span class="badge-blue"><i class="bi bi-calendar-check"></i> Automático</span> }
+                        @case ('SEGURIDAD') { <span class="badge-amber" [title]="'Creado al restaurar · ' + (r.creadoPor || '')"><i class="bi bi-shield-check"></i> Antes de restaurar</span> }
+                        @case ('SUBIDO') { <span class="badge-violet" [title]="r.creadoPor || ''"><i class="bi bi-cloud-upload"></i> Subido</span> }
+                        @default { <span class="badge-gray" [title]="r.creadoPor || ''"><i class="bi bi-hand-index"></i> Manual</span> }
+                      }
                     </td>
                     <td class="text-sm text-stone-600">{{ r.incluyeArchivos ? 'Base de datos, fotos y evidencias' : 'Base de datos' }}</td>
                     <td>
@@ -161,6 +193,12 @@ const DIAS = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', '
                             @if (descargando === r.id) { <span class="spinner size-4!"></span> } @else { <i class="bi bi-download"></i> }
                           </button>
                         }
+                        @if (r.disponible) {
+                          <button type="button" class="btn-icon text-amber-700 hover:bg-amber-50" title="Restaurar" aria-label="Restaurar este respaldo"
+                                  data-restaurar [disabled]="estado.enCurso" (click)="abrirRestaurar(r)">
+                            <i class="bi bi-arrow-counterclockwise"></i>
+                          </button>
+                        }
                         @if (r.estado !== 'EN_CURSO') {
                           <button type="button" class="btn-icon accion-eliminar" title="Eliminar" aria-label="Eliminar respaldo" (click)="eliminar(r)">
                             <i class="bi bi-trash"></i>
@@ -178,7 +216,73 @@ const DIAS = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', '
           <i class="bi bi-shield-lock"></i> Los respaldos contienen datos personales (las contraseñas van encriptadas). Guárdelos en un lugar seguro y no los comparta.
         </p>
       </section>
+
+      @if (estado.restauraciones?.length) {
+        <section class="card mt-6" data-restauraciones>
+          <div class="card-header"><h3 class="card-title"><i class="bi bi-arrow-counterclockwise text-vino-700"></i> Restauraciones</h3></div>
+          <div class="table-wrap">
+            <table class="table">
+              <thead><tr><th>Fecha</th><th>Respaldo restaurado</th><th>Resultado</th><th>Por</th></tr></thead>
+              <tbody>
+                @for (x of estado.restauraciones; track x.id) {
+                  <tr>
+                    <td class="whitespace-nowrap">{{ fechaHora(x.iniciadoEn) }}</td>
+                    <td><p class="font-mono text-xs">{{ x.archivo }}</p>
+                      <p class="text-xs text-stone-500">{{ x.incluyoArchivos ? 'Base de datos, fotos y evidencias' : 'Solo base de datos' }}</p></td>
+                    <td>
+                      @if (x.estado === 'COMPLETADO') { <span class="badge-green"><i class="bi bi-check-circle"></i> Restaurado</span> }
+                      @else { <span class="badge-red"><i class="bi bi-x-circle"></i> Fallido</span> }
+                      @if (x.mensaje) { <p class="mt-1 max-w-md text-xs" [class]="x.estado === 'FALLIDO' ? 'text-red-700' : 'text-stone-500'">{{ x.mensaje }}</p> }
+                    </td>
+                    <td>{{ x.usuario }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        </section>
+      }
     }
+
+    <app-modal [abierto]="!!restaurando" titulo="Restaurar respaldo" icono="bi-arrow-counterclockwise" [cerrarAlClicFuera]="false"
+               (cerrar)="restaurando = null">
+      @if (restaurando; as r) {
+        <div class="space-y-4" data-modal-restaurar>
+          <div class="rounded-lg border border-stone-200 p-3 text-sm">
+            <p class="font-medium">{{ r.tipo === 'SUBIDO' && r.mensaje ? r.mensaje : 'Respaldo del ' + fechaHora(r.iniciadoEn) }}</p>
+            <p class="font-mono text-[11px] text-stone-400">{{ r.archivo }}</p>
+            <p class="mt-1 text-stone-600">{{ r.incluyeArchivos ? 'Contiene base de datos, fotos y evidencias.' : 'Contiene solo la base de datos (las fotos y evidencias actuales no se tocan).' }}</p>
+          </div>
+          <div class="alert-danger">
+            <i class="bi bi-exclamation-octagon"></i>
+            <ul class="list-disc space-y-1 pl-4 text-sm">
+              <li>Se reemplazan <b>todos los datos actuales</b> por los del respaldo: lo registrado después se pierde.</li>
+              <li>Durante unos minutos nadie podrá usar el sistema ni marcar asistencia.</li>
+              <li>Cada usuario entra con la contraseña que tenía en la fecha del respaldo.</li>
+              <li>Antes se crea un respaldo de seguridad automático: si se equivoca, puede volver atrás.</li>
+            </ul>
+          </div>
+          <div>
+            <label class="label" for="confirmar-restaurar">Escriba <b>RESTAURAR</b> para confirmar</label>
+            <input id="confirmar-restaurar" class="input font-mono" autocomplete="off" data-confirmacion [(ngModel)]="confirmacion" />
+          </div>
+          <div>
+            <label class="label" for="clave-restaurar">Su contraseña de administrador</label>
+            <input id="clave-restaurar" type="password" class="input" autocomplete="current-password" data-clave [(ngModel)]="clave"
+                   (keyup.enter)="restaurar()" />
+          </div>
+        </div>
+      }
+      <div footer class="flex gap-2">
+        <button type="button" class="btn-secondary" (click)="restaurando = null">Cancelar</button>
+        <button type="button" class="btn-danger" data-confirmar-restaurar
+                [disabled]="confirmacion !== 'RESTAURAR' || !clave || iniciando" (click)="restaurar()">
+          @if (iniciando) { <span class="spinner size-4! border-white/40! border-t-white!"></span> }
+          @else { <i class="bi bi-arrow-counterclockwise"></i> }
+          Restaurar
+        </button>
+      </div>
+    </app-modal>
   `
 })
 export class AdminRespaldosComponent implements OnInit, OnDestroy {
@@ -191,6 +295,13 @@ export class AdminRespaldosComponent implements OnInit, OnDestroy {
   guardando = false;
   creando = false;
   descargando: number | null = null;
+  /** Avance de la subida (0-100) o null si no hay una en curso. */
+  subida: number | null = null;
+  restaurando: Respaldo | null = null;
+  confirmacion = '';
+  clave = '';
+  iniciando = false;
+  private mantenimiento = inject(MantenimientoService);
   private sondeo: ReturnType<typeof setTimeout> | null = null;
 
   readonly dias = DIAS;
@@ -271,6 +382,50 @@ export class AdminRespaldosComponent implements OnInit, OnDestroy {
     this.admin.descargarRespaldo(r.id).subscribe({
       next: blob => { this.descargando = null; saveAs(blob, r.archivo); },
       error: () => { this.descargando = null; this.notification.error('No se pudo descargar el respaldo.'); this.cargar(); }
+    });
+  }
+
+  subir(input: HTMLInputElement) {
+    const archivo = input.files?.[0];
+    input.value = '';
+    if (!archivo) return;
+    if (!archivo.name.toLowerCase().endsWith('.zip')) {
+      this.notification.warning('Elija el archivo .zip de un respaldo de Control NGR.');
+      return;
+    }
+    this.subida = 0;
+    this.admin.subirRespaldo(archivo).subscribe({
+      next: ev => {
+        if (ev.type === HttpEventType.UploadProgress && ev.total) this.subida = Math.round(100 * ev.loaded / ev.total);
+        if (ev.type === HttpEventType.Response) {
+          this.subida = null;
+          this.notification.success('Respaldo subido. Ya puede restaurarlo desde la tabla.');
+          this.cargar();
+        }
+      },
+      error: e => { this.subida = null; this.notification.error(mensajeError(e, 'No se pudo subir el respaldo.')); }
+    });
+  }
+
+  abrirRestaurar(r: Respaldo) {
+    this.restaurando = r;
+    this.confirmacion = '';
+    this.clave = '';
+  }
+
+  restaurar() {
+    const r = this.restaurando;
+    if (!r || this.confirmacion !== 'RESTAURAR' || !this.clave || this.iniciando) return;
+    this.iniciando = true;
+    this.admin.restaurarRespaldo(r.id, this.confirmacion, this.clave).subscribe({
+      next: () => {
+        this.iniciando = false;
+        this.restaurando = null;
+        this.clave = '';
+        if (this.sondeo) clearTimeout(this.sondeo);
+        this.mantenimiento.seguir(true);
+      },
+      error: e => { this.iniciando = false; this.notification.error(mensajeError(e, 'No se pudo iniciar la restauración.')); }
     });
   }
 

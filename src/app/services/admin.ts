@@ -1,7 +1,7 @@
 import { FuncionTurno } from '../interfaces/horario';
 import { ConfigAlerta } from '../interfaces/reportes-asistencia';
 import { Injectable, inject } from '@angular/core';
-import { HttpClient, HttpParams } from '@angular/common/http';
+import { HttpClient, HttpEvent, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { ApiConfigService } from './api-config.service';
 import {
@@ -33,6 +33,16 @@ export class AdminService {
     return this.http.get(`${this.url}/respaldos/${id}/descargar`, { responseType: 'blob' });
   }
   eliminarRespaldo(id: number): Observable<unknown> { return this.http.delete(`${this.url}/respaldos/${id}`); }
+  /** Sube un ZIP de respaldo tal cual (sin formulario), con avance de la subida. */
+  subirRespaldo(archivo: File): Observable<HttpEvent<Respaldo>> {
+    return this.http.post<Respaldo>(`${this.url}/respaldos/subir`, archivo, {
+      params: { nombre: archivo.name }, headers: { 'Content-Type': 'application/zip' },
+      reportProgress: true, observe: 'events'
+    });
+  }
+  restaurarRespaldo(id: number, confirmacion: string, password: string): Observable<{ mensaje: string }> {
+    return this.http.post<{ mensaje: string }>(`${this.url}/respaldos/${id}/restaurar`, { confirmacion, password });
+  }
 
   // Parametros
   parametros(): Observable<Parametro[]> { return this.http.get<Parametro[]>(`${this.url}/parametros`); }

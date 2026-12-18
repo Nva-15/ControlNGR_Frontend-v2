@@ -140,7 +140,8 @@ export interface ProgramacionRespaldo {
 export interface Respaldo {
   id: number;
   archivo: string;
-  tipo: 'MANUAL' | 'PROGRAMADO';
+  /** SEGURIDAD: automático justo antes de restaurar. SUBIDO: ZIP subido desde el panel. */
+  tipo: 'MANUAL' | 'PROGRAMADO' | 'SEGURIDAD' | 'SUBIDO';
   estado: 'EN_CURSO' | 'COMPLETADO' | 'FALLIDO';
   incluyeArchivos: boolean;
   tamanoBytes?: number | null;
@@ -157,6 +158,21 @@ export interface EstadoRespaldos {
   enCurso: boolean;
   carpetaDisponible: boolean;
   respaldos: Respaldo[];
+  restauraciones?: Restauracion[];
+  /** Versión de la base del sistema instalado (no se restauran respaldos más nuevos). */
+  versionBd?: string;
+}
+
+export interface Restauracion {
+  id: number;
+  archivo: string;
+  respaldoSeguridad?: string | null;
+  incluyoArchivos: boolean;
+  estado: 'COMPLETADO' | 'FALLIDO';
+  mensaje?: string | null;
+  usuario: string;
+  iniciadoEn: string;
+  finalizadoEn: string;
 }
 
 /** Reglas de aprobación automática de compensaciones de un departamento. */
