@@ -7,7 +7,8 @@ import { Departamento } from '../../../interfaces/admin';
 import { ModalComponent } from '../../shared/modal/modal.component';
 import { mensajeError } from '../../../utils/format';
 import { ROLES } from '../../../utils/roles';
-import { COLORES_ORGANIGRAMA, ICONOS_ORGANIGRAMA, colorOrganigrama, iconoOrganigrama } from '../../../utils/organigrama';
+import { CATEGORIAS_ICONOS, COLORES_ORGANIGRAMA, colorOrganigrama, iconoOrganigrama, leerHex } from '../../../utils/organigrama';
+import { normalizar } from '../../../utils/filtros';
 
 const LIDERES: string[] = [ROLES.DIRECTOR, ROLES.GERENTE, ROLES.JEFE, ROLES.SUPERVISOR, ROLES.GESTOR];
 
@@ -77,23 +78,49 @@ const LIDERES: string[] = [ROLES.DIRECTOR, ROLES.GERENTE, ROLES.JEFE, ROLES.SUPE
             <label class="label mt-4">Color</label>
             <div class="flex flex-wrap items-center gap-2">
               <button type="button" class="dep-color dep-color-auto" [class.dep-color-activo]="!f.organigramaColor"
-                      title="Automático" aria-label="Color automático" (click)="f.organigramaColor = null">
+                      title="Automático" aria-label="Color automático" (click)="elegirColor(f, null)">
                 <i class="bi bi-magic"></i>
               </button>
               @for (c of colores; track c) {
                 <button type="button" class="dep-color" [style.--c]="c" [class.dep-color-activo]="f.organigramaColor === c"
-                        [title]="c" [attr.aria-label]="'Color ' + c" (click)="f.organigramaColor = c"></button>
+                        [title]="c" [attr.aria-label]="'Color ' + c" (click)="elegirColor(f, c)"></button>
               }
-              <input type="color" class="h-8 w-10 cursor-pointer rounded-md border border-stone-200 bg-transparent"
-                     title="Otro color" aria-label="Otro color" [ngModel]="color(f)" (ngModelChange)="f.organigramaColor = $event" />
+            </div>
+            <div class="mt-2 flex flex-wrap items-center gap-2" data-color-personalizado>
+              <label class="dep-personalizado" [class.dep-personalizado-activo]="esPersonalizado(f)" [style.--c]="color(f)"
+                     title="Elegir cualquier color">
+                <span class="dep-personalizado-muestra"></span>
+                <i class="bi bi-palette"></i> Personalizado
+                <input type="color" class="sr-only" aria-label="Elegir cualquier color" [ngModel]="color(f)" (ngModelChange)="elegirColor(f, $event)" />
+              </label>
+              <div class="relative w-32">
+                <span class="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-sm text-stone-400">#</span>
+                <input class="input pl-6! font-mono uppercase" maxlength="7" placeholder="1E90FF" aria-label="Código HEX del color"
+                       data-hex [ngModel]="hex" (ngModelChange)="escribirHex(f, $event)" />
+              </div>
+              @if (hexInvalido) { <span class="text-xs text-red-600">Use 3 o 6 caracteres de 0-9 y A-F.</span> }
             </div>
             <label class="label mt-4">Ícono</label>
-            <div class="flex flex-wrap gap-1.5">
-              @for (i of iconos; track i.icono) {
-                <button type="button" class="dep-icono-opcion" [class.dep-icono-activo]="icono(f) === i.icono" [style.--c]="color(f)"
-                        [title]="i.nombre" [attr.aria-label]="i.nombre" (click)="f.organigramaIcono = i.icono">
-                  <i class="bi" [class]="i.icono"></i>
-                </button>
+            <div class="relative mb-2">
+              <i class="bi bi-search pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-stone-400"></i>
+              <input class="input pl-9!" placeholder="Buscar: red, almacén, dinero..." aria-label="Buscar ícono" data-buscar-icono
+                     [(ngModel)]="buscarIcono" />
+            </div>
+            <div class="max-h-64 space-y-3 overflow-y-auto rounded-lg border border-stone-100 p-2" data-iconos>
+              @for (cat of categoriasVisibles; track cat.categoria) {
+                <div>
+                  <p class="mb-1.5 text-xs font-semibold tracking-wide text-stone-500 uppercase">{{ cat.categoria }}</p>
+                  <div class="flex flex-wrap gap-1.5">
+                    @for (i of cat.iconos; track i.icono) {
+                      <button type="button" class="dep-icono-opcion" [class.dep-icono-activo]="icono(f) === i.icono" [style.--c]="color(f)"
+                              [title]="i.nombre" [attr.aria-label]="i.nombre" (click)="f.organigramaIcono = i.icono">
+                        <i class="bi" [class]="i.icono"></i>
+                      </button>
+                    }
+                  </div>
+                </div>
+              } @empty {
+                <p class="py-4 text-center text-sm text-stone-500">No hay íconos para "{{ buscarIcono }}".</p>
               }
             </div>
             <div class="mt-4 flex items-center gap-3 rounded-lg border border-stone-200 px-4 py-3" [style.border-top]="'4px solid ' + color(f)" data-vista-previa>
@@ -145,7 +172,38 @@ export class AdminDepartamentosComponent implements OnInit {
   cantidad(id?: number) { return this.empleados.filter(e => e.departamentoId === id).length; }
 
   readonly colores = COLORES_ORGANIGRAMA;
-  readonly iconos = ICONOS_ORGANIGRAMA;
+  buscarIcono = '';
+  /** Lo escrito en el campo HEX (sin #) y si no es un color válido. */
+  hex = '';
+  hexInvalido = false;
+
+  /** Categorías con los íconos que coinciden con la búsqueda (por nombre o palabras clave). */
+  get categoriasVisibles() {
+    const q = normalizar(this.buscarIcono.trim());
+    if (!q) return CATEGORIAS_ICONOS;
+    return CATEGORIAS_ICONOS
+      .map(c => ({ ...c, iconos: c.iconos.filter(i => normalizar(i.claves + ' ' + c.categoria).includes(q)) }))
+      .filter(c => c.iconos.length);
+  }
+
+  /** Color elegido fuera de la paleta sugerida. */
+  esPersonalizado(f: Departamento) {
+    return !!f.organigramaColor && !COLORES_ORGANIGRAMA.includes(f.organigramaColor);
+  }
+
+  elegirColor(f: Departamento, c: string | null) {
+    f.organigramaColor = c ? c.toLowerCase() : null;
+    this.hex = c ? c.replace('#', '').toUpperCase() : '';
+    this.hexInvalido = false;
+  }
+
+  escribirHex(f: Departamento, texto: string) {
+    this.hex = (texto || '').replace('#', '').toUpperCase();
+    if (!this.hex) { f.organigramaColor = null; this.hexInvalido = false; return; }
+    const c = leerHex(this.hex);
+    this.hexInvalido = !c;
+    if (c) f.organigramaColor = c;
+  }
   color(d: Departamento) { return colorOrganigrama(d); }
   icono(d: Departamento) { return iconoOrganigrama(d); }
 
@@ -159,6 +217,9 @@ export class AdminDepartamentosComponent implements OnInit {
   }
 
   abrir(d?: Departamento) {
+    this.buscarIcono = '';
+    this.hex = (d?.organigramaColor || '').replace('#', '').toUpperCase();
+    this.hexInvalido = false;
     const siguiente = Math.max(0, ...this.departamentos.map(x => x.organigramaOrden ?? 0)) + 1;
     this.form = d ? { ...d } : { nombre: '', descripcion: '', responsableId: null, activo: true,
       organigramaFila: 'SECUNDARIA', organigramaOrden: siguiente, organigramaColor: null, organigramaIcono: null };
