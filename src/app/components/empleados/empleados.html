@@ -20,15 +20,16 @@
     </div>
     <select class="select w-64" [(ngModel)]="filtroDepartamento" (ngModelChange)="filtrar()" data-departamento>
       <option value="">Todos los departamentos</option>
-      @for (d of departamentos; track d.id) { <option [ngValue]="d.id">{{ d.nombre }}</option> }
+      @for (d of departamentos; track d.id) { <option [ngValue]="d.id">{{ d.nombre }}{{ d.activo === false ? ' (inactivo)' : '' }}</option> }
     </select>
     <select class="select w-44" [(ngModel)]="filtroRol" (ngModelChange)="filtrar()">
       <option value="">Todos los roles</option>
       @for (r of roles; track r.codigo) { <option [value]="r.codigo">{{ r.nombre }}</option> }
     </select>
-    <select class="select w-36" [(ngModel)]="filtroEstado" (ngModelChange)="filtrar()">
+    <select class="select w-56" [(ngModel)]="filtroEstado" (ngModelChange)="filtrar()" data-filtro-estado>
       <option value="activos">Activos</option>
       <option value="inactivos">Inactivos</option>
+      <option value="depto_inactivo">Departamento inactivo</option>
       <option value="todos">Todos</option>
     </select>
     @if (hayFiltros) { <button class="btn-ghost btn-sm" (click)="limpiarFiltros()"><i class="bi bi-x-lg"></i> Limpiar</button> }
@@ -52,6 +53,7 @@
                     <p class="flex items-center gap-2 font-medium" [title]="e.nombre">
                       <span class="truncate">{{ e.nombre }}</span>
                       @if (!e.activo) { <span class="badge-gray shrink-0" data-inactivo>Inactivo</span> }
+                      @else if (e.departamentoActivo === false) { <span class="badge-red shrink-0" data-depto-inactivo title="Su departamento está desactivado: no puede ingresar al sistema ni marcar asistencia">Depto. inactivo</span> }
                       @else if (e.usuarioActivo === false) { <span class="badge-red shrink-0" title="Empleado activo, pero no puede ingresar al sistema">Sin acceso</span> }
                     </p>
                     @if (e.debeCambiarPassword && e.activo) { <span class="badge-amber mt-0.5" data-clave-pendiente>Cambio de clave pendiente</span> }
@@ -171,8 +173,11 @@
           <label class="label">Departamento</label>
           <select class="select" formControlName="departamentoId">
             <option [ngValue]="null">Sin departamento</option>
-            @for (d of departamentos; track d.id) { <option [ngValue]="d.id">{{ d.nombre }}</option> }
+            @for (d of departamentosAsignables; track d.id) { <option [ngValue]="d.id" [disabled]="d.activo === false">{{ d.nombre }}{{ d.activo === false ? ' (inactivo)' : '' }}</option> }
           </select>
+          @if (departamentoInactivoElegido) {
+            <p class="field-help text-red-600 dark:text-red-400" data-aviso-depto>Su departamento está desactivado: no puede ingresar ni marcar. Elija uno activo para habilitarlo.</p>
+          }
         </div>
         <div>
           <label class="label">Nivel (organigrama)</label>

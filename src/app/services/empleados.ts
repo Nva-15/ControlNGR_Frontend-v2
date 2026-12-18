@@ -19,8 +19,10 @@ export class EmpleadosService {
     return `${this.apiConfig.apiUrl}/empleados`;
   }
 
-  departamentos(): Observable<{ id: number; nombre: string }[]> {
-    return this.http.get<{ id: number; nombre: string }[]>(`${this.apiUrl}/departamentos`);
+  /** Departamentos activos; con incluirInactivos también los desactivados (para filtrar a su personal). */
+  departamentos(incluirInactivos = false): Observable<{ id: number; nombre: string; activo?: boolean }[]> {
+    return this.http.get<{ id: number; nombre: string; activo?: boolean }[]>(`${this.apiUrl}/departamentos`,
+      { params: incluirInactivos ? { incluirInactivos: 'true' } : {} });
   }
 
   /** Por departamento, el cargo, nivel y rol más comunes de su personal (se proponen al registrar). */

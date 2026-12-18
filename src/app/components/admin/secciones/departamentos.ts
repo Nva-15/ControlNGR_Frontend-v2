@@ -46,7 +46,7 @@ const LIDERES: string[] = [ROLES.DIRECTOR, ROLES.GERENTE, ROLES.JEFE, ROLES.SUPE
             <label class="label">Responsable</label>
             <select class="select" [(ngModel)]="f.responsableId">
               <option [ngValue]="null">Sin responsable</option>
-              @for (e of empleados; track e.id) { <option [ngValue]="e.id">{{ e.nombre }}</option> }
+              @for (e of responsablesPosibles(f.responsableId); track e.id) { <option [ngValue]="e.id">{{ e.nombre }}</option> }
             </select>
           </div>
           <label class="flex items-center gap-2 text-sm"><input type="checkbox" class="checkbox" [(ngModel)]="f.activo" /> Activo</label>
@@ -82,6 +82,11 @@ export class AdminDepartamentosComponent implements OnInit {
   }
 
   cargar() { this.admin.departamentos().subscribe(d => this.departamentos = d); }
+
+  /** Responsable: personal habilitado (no de un departamento desactivado); se mantiene el ya asignado. */
+  responsablesPosibles(actual?: number | null) {
+    return this.empleados.filter(e => e.departamentoActivo !== false || e.id === actual);
+  }
 
   nombreEmpleado(id?: number | null) { return this.empleados.find(e => e.id === id)?.nombre || '—'; }
   cantidad(id?: number) { return this.empleados.filter(e => e.departamentoId === id).length; }

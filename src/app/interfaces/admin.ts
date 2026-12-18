@@ -78,6 +78,8 @@ export interface SaldoEmpleado {
   rol: string;
   departamento?: string;
   activo: boolean;
+  /** false si su departamento está desactivado. */
+  departamentoActivo?: boolean;
   ingreso?: string;
   vacaciones: SaldoResumen;
   compensacion: SaldoResumen;

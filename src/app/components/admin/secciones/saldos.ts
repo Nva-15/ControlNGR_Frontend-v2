@@ -37,15 +37,16 @@ import { normalizar } from '../../../utils/filtros';
       </div>
       <select class="select w-64" [(ngModel)]="filtroDepartamento" (ngModelChange)="filtrar()" aria-label="Filtrar por departamento">
         <option value="">Todos los departamentos</option>
-        @for (d of departamentos; track d.id) { <option [ngValue]="d.id">{{ d.nombre }}</option> }
+        @for (d of departamentos; track d.id) { <option [ngValue]="d.id">{{ d.nombre }}{{ d.activo === false ? ' (inactivo)' : '' }}</option> }
       </select>
       <select class="select w-44" [(ngModel)]="filtroRol" (ngModelChange)="filtrar()" aria-label="Filtrar por rol">
         <option value="">Todos los roles</option>
         @for (r of roles; track r.codigo) { <option [value]="r.codigo">{{ r.nombre }}</option> }
       </select>
-      <select class="select w-36" [(ngModel)]="filtroEstado" (ngModelChange)="filtrar()" aria-label="Filtrar por estado" data-filtro-estado>
+      <select class="select w-56" [(ngModel)]="filtroEstado" (ngModelChange)="filtrar()" aria-label="Filtrar por estado" data-filtro-estado>
         <option value="activos">Activos</option>
         <option value="inactivos">Inactivos</option>
+        <option value="depto_inactivo">Departamento inactivo</option>
         <option value="todos">Todos</option>
       </select>
       @if (hayFiltros) { <button class="btn-ghost btn-sm" (click)="limpiarFiltros()"><i class="bi bi-x-lg"></i> Limpiar</button> }
@@ -61,7 +62,7 @@ import { normalizar } from '../../../utils/filtros';
             <tbody>
               @for (s of filtrados; track s.empleadoId) {
                 <tr>
-                  <td><p class="flex items-center gap-2 font-medium">{{ s.empleadoNombre }}@if (!s.activo) { <span class="badge-gray">Inactivo</span> }</p><p class="text-xs text-stone-500">{{ s.tipoDocumento === 'CE' ? 'CE ' : '' }}{{ s.dni }} · {{ rolLabel(s.rol) }}@if (s.departamento && !mismoNombre(s.departamento, rolLabel(s.rol))) { · {{ s.departamento }} }</p></td>
+                  <td><p class="flex items-center gap-2 font-medium">{{ s.empleadoNombre }}@if (!s.activo) { <span class="badge-gray">Inactivo</span> } @else if (s.departamentoActivo === false) { <span class="badge-red" title="Su departamento está desactivado">Depto. inactivo</span> }</p><p class="text-xs text-stone-500">{{ s.tipoDocumento === 'CE' ? 'CE ' : '' }}{{ s.dni }} · {{ rolLabel(s.rol) }}@if (s.departamento && !mismoNombre(s.departamento, rolLabel(s.rol))) { · {{ s.departamento }} }</p></td>
                   <td class="text-stone-600">{{ fechaCorta(s.ingreso) }}</td>
                   <td class="text-right tabular-nums">
                     <span class="font-semibold">{{ dias(s.vacaciones.saldo) }}</span>
@@ -206,8 +207,8 @@ export class AdminSaldosComponent implements OnInit {
   busqueda = '';
   filtroDepartamento: number | '' = '';
   filtroRol = '';
-  filtroEstado: 'activos' | 'inactivos' | 'todos' = 'activos';
-  departamentos: { id: number; nombre: string }[] = [];
+  filtroEstado: 'activos' | 'inactivos' | 'depto_inactivo' | 'todos' = 'activos';
+  departamentos: { id: number; nombre: string; activo?: boolean }[] = [];
   roles: { codigo: string; nombre: string }[] = [];
   lista: Pagina<SaldoEmpleado> | null = null;
   private esperaBusqueda: any;
@@ -226,7 +227,7 @@ export class AdminSaldosComponent implements OnInit {
   readonly rolLabel = rolLabel;
 
   ngOnInit() {
-    this.empleados.departamentos().subscribe(d => this.departamentos = d);
+    this.empleados.departamentos(true).subscribe(d => this.departamentos = d);
     this.empleados.roles().subscribe(r => this.roles = r);
     this.cargar();
   }

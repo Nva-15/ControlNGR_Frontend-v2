@@ -47,7 +47,8 @@ export class EmpleadosComponent implements OnInit {
   private esperaBusqueda: any;
   private pedido = 0;
   exportando = false;
-  departamentos: { id: number; nombre: string }[] = [];
+  /** Incluye los desactivados (marcados) para poder filtrar a su personal. */
+  departamentos: { id: number; nombre: string; activo?: boolean }[] = [];
   roles: { codigo: string; nombre: string; nivel: number }[] = [];
   /** Cargo, nivel y rol típicos de cada departamento: se proponen al registrar a alguien nuevo. */
   private perfiles = new Map<number, PerfilDepartamento>();
@@ -57,7 +58,7 @@ export class EmpleadosComponent implements OnInit {
   busqueda = '';
   filtroDepartamento: number | '' = '';
   filtroRol = '';
-  filtroEstado: 'activos' | 'inactivos' | 'todos' = 'activos';
+  filtroEstado: 'activos' | 'inactivos' | 'depto_inactivo' | 'todos' = 'activos';
 
   // Formulario
   formAbierto = false;
@@ -99,7 +100,7 @@ export class EmpleadosComponent implements OnInit {
     const depto = this.auth.empleado()?.departamentoId;
     if (depto && !this.auth.isAdmin() && !this.auth.isGerencia()) this.filtroDepartamento = depto;
     this.cargar();
-    this.empService.departamentos().subscribe(d => this.departamentos = d);
+    this.empService.departamentos(true).subscribe(d => this.departamentos = d);
     this.empService.roles().subscribe(r => this.roles = r);
     if (this.puedeCrear) {
       this.empService.perfilesDepartamento().subscribe({
@@ -221,6 +222,20 @@ export class EmpleadosComponent implements OnInit {
     };
     aplicar(!!activo.value, false);
     activo.valueChanges.subscribe(v => aplicar(!!v, true));
+  }
+
+  /**
+   * En el formulario solo se asignan departamentos activos; el desactivado al que ya pertenece el empleado
+   * se muestra (sin poder elegirlo de nuevo) para que no aparezca vacío.
+   */
+  get departamentosAsignables() {
+    const actual = this.editando?.departamentoId;
+    return this.departamentos.filter(d => d.activo !== false || d.id === actual);
+  }
+
+  get departamentoInactivoElegido() {
+    const id = this.form?.get('departamentoId')?.value;
+    return id != null && this.departamentos.some(d => d.id === id && d.activo === false);
   }
 
   /** DNI: 8 dígitos. CE (carné de extranjería): de 8 a 11, según el año en que se emitió. */
