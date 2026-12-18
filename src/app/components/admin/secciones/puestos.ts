@@ -57,9 +57,7 @@ import { rolBadge } from '../../../utils/roles';
                   <td class="tabular-nums">{{ p.empleados || 0 }}</td>
                   <td class="text-right whitespace-nowrap">
                     <button class="btn-icon accion-editar" title="Editar" (click)="abrir(p)"><i class="bi bi-pencil-square"></i></button>
-                    @if (!p.empleados) {
-                      <button class="btn-icon text-red-600" title="Eliminar" (click)="eliminar(p)" data-eliminar-puesto><i class="bi bi-trash"></i></button>
-                    }
+                    <button class="btn-icon text-red-600" title="Eliminar" (click)="eliminar(p)" data-eliminar-puesto><i class="bi bi-trash"></i></button>
                   </td>
                 </tr>
               }
@@ -116,6 +114,35 @@ import { rolBadge } from '../../../utils/roles';
         <button class="btn-primary" [disabled]="guardando" (click)="guardar()" data-guardar-puesto>Guardar</button>
       </div>
     </app-modal>
+
+    <!-- Eliminar un puesto ocupado: su personal pasa a otro puesto -->
+    <app-modal [abierto]="!!borrar" [titulo]="'Eliminar ' + (borrar?.nombre || '')" (cerrar)="borrar = null">
+      @if (borrar; as b) {
+        <div class="space-y-4" data-modal-eliminar>
+          <p class="text-sm">Lo ocupan <b>{{ b.empleados }} colaborador(es)</b> (activos o no). Elija el puesto al que pasarán;
+            luego se elimina <b>{{ b.nombre }}</b>.</p>
+          <div>
+            <label class="label">Pasar su personal a <span class="text-red-600">*</span></label>
+            <select class="select" [(ngModel)]="reemplazoId" data-reemplazo>
+              <option [ngValue]="null" disabled>Elija el puesto</option>
+              @for (p of reemplazos(b); track p.id) {
+                <option [ngValue]="p.id">{{ p.nombre }} · {{ p.departamentoNombre || 'Sin departamento' }} · {{ p.rolNombre }}</option>
+              }
+            </select>
+          </div>
+          @if (avisoReemplazo(b); as aviso) {
+            <div class="alert-warning" data-aviso-reemplazo>
+              <i class="bi bi-exclamation-triangle"></i>
+              <p class="text-sm">{{ aviso }}</p>
+            </div>
+          }
+        </div>
+      }
+      <div footer class="flex gap-2">
+        <button class="btn-secondary" (click)="borrar = null">Cancelar</button>
+        <button class="btn-danger" [disabled]="!reemplazoId || eliminando" (click)="confirmarEliminar()" data-confirmar-eliminar>Mover y eliminar</button>
+      </div>
+    </app-modal>
   `
 })
 export class AdminPuestosComponent implements OnInit {
@@ -130,6 +157,10 @@ export class AdminPuestosComponent implements OnInit {
   form: Puesto | null = null;
   cargado = false;
   guardando = false;
+  /** Puesto ocupado que se va a eliminar y el puesto al que pasa su personal. */
+  borrar: Puesto | null = null;
+  reemplazoId: number | null = null;
+  eliminando = false;
   readonly rolBadge = rolBadge;
 
   ngOnInit() {
@@ -203,13 +234,50 @@ export class AdminPuestosComponent implements OnInit {
   }
 
   async eliminar(p: Puesto) {
+    if (p.empleados) {
+      // Con personal: se elige a qué puesto pasa (de preferencia uno del mismo departamento y rol)
+      const sugerido = this.reemplazos(p).find(x => x.departamentoId === p.departamentoId && x.rol === p.rol);
+      this.reemplazoId = sugerido?.id ?? null;
+      this.borrar = p;
+      return;
+    }
     const ok = await this.notification.confirm({
       title: `Eliminar ${p.nombre}`, message: 'Nadie ocupa este puesto. ¿Eliminarlo?', confirmText: 'Eliminar', type: 'danger'
     });
     if (!ok) return;
-    this.admin.eliminarPuesto(p.id!).subscribe({
-      next: () => { this.notification.success('Puesto eliminado.'); this.cargar(); },
-      error: e => this.notification.error(mensajeError(e))
+    this.ejecutarEliminar(p, null);
+  }
+
+  /** Puestos que pueden recibir a su personal: activos, de departamentos activos y distintos al que se elimina. */
+  reemplazos(p: Puesto): Puesto[] {
+    return this.puestos.filter(x => x.id !== p.id && x.activo && x.departamentoActivo !== false);
+  }
+
+  /** Avisa si al moverlos cambia su departamento o su rol (y con él sus permisos). */
+  avisoReemplazo(p: Puesto): string {
+    const d = this.puestos.find(x => x.id === this.reemplazoId);
+    if (!d) return '';
+    const cambios = [
+      (d.departamentoId ?? null) !== (p.departamentoId ?? null) ? `de departamento (${d.departamentoNombre || 'Sin departamento'})` : '',
+      d.rol !== p.rol ? `de rol (${d.rolNombre}), con sus permisos y reglas de aprobación y asistencia` : '',
+    ].filter(Boolean);
+    return cambios.length ? `Sus ${p.empleados} colaborador(es) cambiarán ${cambios.join(' y ')}.` : '';
+  }
+
+  confirmarEliminar() {
+    if (this.borrar && this.reemplazoId) this.ejecutarEliminar(this.borrar, this.reemplazoId);
+  }
+
+  private ejecutarEliminar(p: Puesto, reemplazoId: number | null) {
+    this.eliminando = true;
+    this.admin.eliminarPuesto(p.id!, reemplazoId).subscribe({
+      next: (r: any) => {
+        this.eliminando = false;
+        this.borrar = null;
+        this.notification.success(r?.movidos ? `Puesto eliminado: ${r.movidos} colaborador(es) pasaron al puesto elegido.` : 'Puesto eliminado.');
+        this.cargar();
+      },
+      error: e => { this.eliminando = false; this.notification.error(mensajeError(e)); }
     });
   }
 }

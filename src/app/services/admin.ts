@@ -98,7 +98,10 @@ export class AdminService {
     return p.id ? this.http.put<Puesto>(`${this.url}/puestos/${p.id}`, p)
                 : this.http.post<Puesto>(`${this.url}/puestos`, p);
   }
-  eliminarPuesto(id: number): Observable<any> { return this.http.delete(`${this.url}/puestos/${id}`); }
+  /** Con personal, reemplazoId es el puesto al que pasa antes de borrarlo. */
+  eliminarPuesto(id: number, reemplazoId?: number | null): Observable<any> {
+    return this.http.delete(`${this.url}/puestos/${id}`, { params: reemplazoId ? { reemplazoId } : {} });
+  }
 
   // Roles y reglas de aprobacion
   tiposUsuario(): Observable<TipoUsuario[]> { return this.http.get<TipoUsuario[]>(`${this.url}/tipos-usuario`); }
