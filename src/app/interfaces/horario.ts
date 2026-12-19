@@ -12,6 +12,18 @@ export interface Horario {
 }
 
 /** Función que cumple la persona en su turno (catálogo del panel admin). */
+/** Turno del catálogo que ofrece el editor de horarios (Panel admin → Turnos y funciones). */
+export interface TurnoCatalogo {
+  id?: number;
+  nombre?: string | null;
+  turno: 'manana' | 'tarde';
+  horaEntrada: string;
+  horaSalida: string;
+  horaAlmuerzoInicio?: string | null;
+  horaAlmuerzoFin?: string | null;
+  funciones: string[];
+}
+
 export interface FuncionTurno {
   id: number;
   codigo: string;

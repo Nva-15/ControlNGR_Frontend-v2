@@ -9,7 +9,8 @@ import {
   HorarioSemanalRequest,
   HorarioSemanalResponse,
   DetalleHorarioDia,
-  FuncionTurno
+  FuncionTurno,
+  TurnoCatalogo
 } from '../interfaces/horario';
 import { ApiConfigService } from './api-config.service';
 import { CONFIG_TURNOS_DEFECTO, ConfigTurnos } from '../utils/turnos';
@@ -59,6 +60,11 @@ export class HorariosService {
   }
 
   /** Catálogo de funciones de turno (incluye las inactivas para mostrar las ya asignadas). */
+  /** Catálogo de turnos que ofrece el editor (se administra en el panel admin). */
+  turnosCatalogo(): Observable<TurnoCatalogo[]> {
+    return this.http.get<TurnoCatalogo[]>(`${this.apiUrl}/turnos-catalogo`);
+  }
+
   funcionesTurno(): Observable<FuncionTurno[]> {
     return this.http.get<FuncionTurno[]>(`${this.apiUrl}/funciones-turno`).pipe(catchError(() => of([])));
   }

@@ -1,4 +1,4 @@
-import { FuncionTurno } from '../interfaces/horario';
+import { FuncionTurno, TurnoCatalogo } from '../interfaces/horario';
 import { ConfigAlerta } from '../interfaces/reportes-asistencia';
 import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpEvent, HttpParams } from '@angular/common/http';
@@ -129,6 +129,12 @@ export class AdminService {
     return this.http.post<{ mensaje: string }>(`${this.url}/reportes/recalcular`, { desde });
   }
 
+  turnosCatalogo(): Observable<TurnoCatalogo[]> { return this.http.get<TurnoCatalogo[]>(`${this.url}/turnos-catalogo`); }
+  guardarTurnoCatalogo(t: TurnoCatalogo): Observable<TurnoCatalogo> {
+    return t.id ? this.http.put<TurnoCatalogo>(`${this.url}/turnos-catalogo/${t.id}`, t)
+                : this.http.post<TurnoCatalogo>(`${this.url}/turnos-catalogo`, t);
+  }
+  eliminarTurnoCatalogo(id: number): Observable<any> { return this.http.delete(`${this.url}/turnos-catalogo/${id}`); }
   funcionesTurno(): Observable<FuncionTurno[]> { return this.http.get<FuncionTurno[]>(`${this.url}/funciones-turno`); }
   guardarFuncionTurno(f: Partial<FuncionTurno>): Observable<FuncionTurno> {
     return f.id ? this.http.put<FuncionTurno>(`${this.url}/funciones-turno/${f.id}`, f)

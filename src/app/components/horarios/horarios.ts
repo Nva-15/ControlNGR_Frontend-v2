@@ -75,6 +75,8 @@ export class HorariosComponent implements OnInit, OnDestroy {
   // Editor de varios días (semana del colaborador u horario base)
   configTurnos: ConfigTurnos = CONFIG_TURNOS_DEFECTO;
   funcionesTurno: FuncionTurno[] = [];
+  /** Catálogo de turnos que ofrece el editor (Panel admin → Turnos y funciones). */
+  turnosCatalogo: PlantillaTurno[] = [];
   /** Funciones del día en el formulario de un día. */
   funcionesDia: string[] = [];
   editor = {
@@ -136,6 +138,8 @@ export class HorariosComponent implements OnInit, OnDestroy {
     });
     this.horariosService.configuracionTurnos().subscribe(c => this.configTurnos = c);
     this.horariosService.funcionesTurno().subscribe(f => this.funcionesTurno = f);
+    this.horariosService.turnosCatalogo().subscribe(t => this.turnosCatalogo = t.map(x => ({ ...x,
+      horaAlmuerzoInicio: x.horaAlmuerzoInicio ?? undefined, horaAlmuerzoFin: x.horaAlmuerzoFin ?? undefined })));
     this.cargarSemanas();
     this.intervaloAutoRefresh = setInterval(() => this.refrescarDatos(), 30000);
   }
@@ -609,7 +613,7 @@ export class HorariosComponent implements OnInit, OnDestroy {
       subtitulo: `${empleado.empleadoNombre} · ${this.semanaSeleccionada.nombre}`,
       dias,
       diaInicial: dia.fecha,
-      plantillas: this.turnosDelEquipo(empleado),
+      plantillas: this.turnosCatalogo,
       guardarBaseInicial: Object.values(empleado.dias).some(d => d?.origenTipoDia === 'sin_horario_base'),
       guardando: false,
       empleado,
@@ -634,7 +638,7 @@ export class HorariosComponent implements OnInit, OnDestroy {
           dias: this.diasSemana.map(ds => this.diaEditor(ds, this.diasLabels[ds],
             porDia.get(ds) ?? { tipoDia: ds === 'domingo' ? 'descanso' : 'normal' }, false)),
           diaInicial: '',
-          plantillas: this.turnosDelEquipo(empleado),
+          plantillas: this.turnosCatalogo,
           guardarBaseInicial: false,
           vigenteDesde: base.find(h => h.vigenteDesde)?.vigenteDesde ?? null,
           guardando: false,
@@ -694,24 +698,6 @@ export class HorariosComponent implements OnInit, OnDestroy {
     const dia = empleado?.dias[fecha];
     this.cerrarEditor();
     if (empleado && dia) this.abrirEditorDia(empleado, dia);
-  }
-
-  /** Turnos más usados esta semana por el equipo de la persona (fichas del editor), del más al menos frecuente. */
-  private turnosDelEquipo(empleado: EmpleadoHorarioSemanal): PlantillaTurno[] {
-    const conteo = new Map<string, { n: number; p: PlantillaTurno }>();
-    const equipo = (this.semanaSeleccionada?.empleados || [])
-      .filter(e => e.empleadoDepartamento === empleado.empleadoDepartamento);
-    for (const e of equipo) {
-      for (const d of Object.values(e.dias)) {
-        if (!d || (d.tipoDia || 'normal') !== 'normal' || !d.horaEntrada || !d.horaSalida) continue;
-        const k = `${d.turno}|${d.horaEntrada}|${d.horaSalida}|${[...(d.funciones || [])].sort().join(',')}`;
-        const actual = conteo.get(k);
-        if (actual) actual.n++;
-        else conteo.set(k, { n: 1, p: { turno: d.turno, horaEntrada: d.horaEntrada, horaSalida: d.horaSalida,
-          horaAlmuerzoInicio: d.horaAlmuerzoInicio, horaAlmuerzoFin: d.horaAlmuerzoFin, funciones: d.funciones } });
-      }
-    }
-    return [...conteo.values()].sort((a, b) => b.n - a.n).map(x => x.p);
   }
 
   guardarEditor(payload: TurnoSemanaPayload) {

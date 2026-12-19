@@ -31,8 +31,10 @@ export interface DiaEditorTurno {
   feriado?: string;
 }
 
-/** Un turno que se ofrece como ficha (los más usados por el equipo). */
+/** Un turno que se ofrece como ficha (del catálogo de turnos). */
 export interface PlantillaTurno {
+  /** Nombre del turno en el catálogo (opcional). */
+  nombre?: string | null;
   turno?: string;
   horaEntrada?: string;
   horaSalida?: string;
@@ -67,6 +69,8 @@ interface Ficha {
   almInicio: string;
   almFin: string;
   funciones: string[];
+  /** Nombre del turno en el catálogo, si tiene. */
+  nombre?: string | null;
 }
 
 /**
@@ -86,7 +90,7 @@ interface Ficha {
         <div>
           <p class="mb-2 flex items-baseline justify-between gap-2 text-xs font-semibold text-stone-600">
             <span>1. Elija un turno</span>
-            <span class="font-normal text-stone-400">los más usados en el equipo</span>
+            <span class="font-normal text-stone-400">sus turnos de la semana y el catálogo de turnos</span>
           </p>
           <div class="flex flex-wrap gap-2" role="radiogroup" aria-label="Turno a aplicar">
             @for (f of fichas; track $index) {
@@ -95,7 +99,7 @@ interface Ficha {
                       [class]="claseFicha(f)" (click)="elegir(f)">
                 @if (f.tipo === 'normal') {
                   <span class="text-sm font-bold tabular-nums text-stone-900">{{ f.entrada }} – {{ f.salida }}</span>
-                  <span class="flex items-center gap-1 text-[11px] text-stone-500">{{ f.turno === 'tarde' ? 'Tarde' : 'Mañana' }} · {{ horas(f) }}
+                  <span class="flex items-center gap-1 text-[11px] text-stone-500" [title]="f.nombre || ''">{{ f.nombre || (f.turno === 'tarde' ? 'Tarde' : 'Mañana') }} · {{ horas(f) }}
                     @for (c of f.funciones; track c) { <span class="rounded-full bg-sky-700 px-1.5 text-[10px] font-bold text-white">{{ c }}</span> }
                   </span>
                 } @else if (f.tipo === 'descanso') {
@@ -320,11 +324,15 @@ export class EditorTurnoComponent implements OnChanges {
     const normales: Ficha[] = [];
     const agregar = (f: Ficha) => {
       const k = this.claveFicha(f);
+      const ya = normales.find(x => this.claveFicha(x) === k);
+      // Si la persona ya tiene un turno del catálogo, la ficha toma su nombre
+      if (ya) { if (!ya.nombre && f.nombre) ya.nombre = f.nombre; return; }
       if (!vistas.has(k) && f.entrada && f.salida) { vistas.add(k); normales.push(f); }
     };
+    // Primero los turnos que la persona ya tiene; luego todo el catálogo
     for (const f of this.filas) if (!f.dia.bloqueado && f.estado === 'normal' && f.dia.horaEntrada) agregar(this.fichaDeFila(f));
     for (const p of this.plantillas) agregar(this.fichaDePlantilla(p));
-    const fichas = normales.slice(0, 6);
+    const fichas = normales;
     for (const t of ['manana', 'tarde'] as Turno[]) {
       if (!fichas.some(f => f.turno === t)) fichas.push(this.fichaSugerida(t));
     }
@@ -358,7 +366,8 @@ export class EditorTurnoComponent implements OnChanges {
       tipo: 'normal', turno: p.turno === 'tarde' ? 'tarde' : 'manana',
       entrada: (p.horaEntrada || '').substring(0, 5), salida: (p.horaSalida || '').substring(0, 5),
       almInicio: (p.horaAlmuerzoInicio || '').substring(0, 5), almFin: (p.horaAlmuerzoFin || '').substring(0, 5),
-      funciones: [...(p.funciones || [])]
+      funciones: [...(p.funciones || [])],
+      nombre: p.nombre
     };
     if (f.turno === 'manana' && !f.almInicio) this.refrigerio(f);
     return f;
