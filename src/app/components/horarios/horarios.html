@@ -31,10 +31,18 @@
         <span class="font-medium tabular-nums">{{ formatFechaCorta(semanaSeleccionada.fechaFin) }}</span>
         <span [class]="getEstadoClass(semanaSeleccionada.estado)">{{ semanaSeleccionada.estado | titlecase }}</span>
       </div>
-      @if (tienePermiso()) {
-        <div class="relative flex gap-2">
-          <button class="btn-secondary btn-sm" (click)="copiarSemanaActual()" title="Copiar a la semana siguiente"><i class="bi bi-copy"></i> Copiar</button>
-          <button class="btn-secondary btn-sm" (click)="cambiarEstadoMenu = !cambiarEstadoMenu">Estado <i class="bi bi-chevron-down"></i></button>
+      @if (puedeArmar()) {
+        <div class="relative flex flex-wrap gap-2">
+          <button class="btn-primary btn-sm" data-accion="publicar-area" (click)="publicarArea()"
+                  [disabled]="!semanaSeleccionada.porPublicar" title="Publica los turnos de su área que aún no ve el personal">
+            <i class="bi bi-send-check"></i> Publicar mi área{{ semanaSeleccionada.porPublicar ? ' (' + semanaSeleccionada.porPublicar + ')' : '' }}</button>
+          <button class="btn-secondary btn-sm" data-accion="despublicar-area" (click)="despublicarArea()"
+                  title="El personal de su área deja de ver sus turnos desde hoy"><i class="bi bi-eye-slash"></i> Despublicar mi área</button>
+          @if (tienePermiso()) {
+            <button class="btn-secondary btn-sm" (click)="copiarSemanaActual()" title="Copiar a la semana siguiente"><i class="bi bi-copy"></i> Copiar</button>
+          }
+          @if (semanaSeleccionada.puedeCambiarEstado) {
+          <button class="btn-secondary btn-sm" data-accion="estado" (click)="cambiarEstadoMenu = !cambiarEstadoMenu">Estado <i class="bi bi-chevron-down"></i></button>
           @if (cambiarEstadoMenu) {
             <div class="fixed inset-0 z-10" (click)="cambiarEstadoMenu = false"></div>
             <div class="absolute right-10 top-full z-20 mt-1 w-44 overflow-hidden rounded-lg border border-stone-200 bg-superficie p-1 shadow-lg">
@@ -46,8 +54,9 @@
               }
             </div>
           }
-          <button class="btn-icon accion-eliminar" (click)="eliminarSemana()"
-                  [disabled]="semanaSeleccionada.estado !== 'borrador'" title="Eliminar (solo borradores)"><i class="bi bi-trash3"></i></button>
+          <button class="btn-icon accion-eliminar" data-accion="eliminar-semana" (click)="eliminarSemana()"
+                  [disabled]="!semanaSeleccionada.puedeEliminar" title="Eliminar (solo sin horarios publicados)"><i class="bi bi-trash3"></i></button>
+          }
         </div>
       }
     }
@@ -55,11 +64,10 @@
 </div>
 }
 
-@if (semanaSeleccionada && semanaSeleccionada.estado !== 'activo' && tienePermiso()) {
-  <div class="alert-warning mb-6">
+@if (semanaSeleccionada && semanaSeleccionada.porPublicar) {
+  <div class="alert-warning mb-6" data-aviso="por-publicar">
     <i class="bi bi-exclamation-triangle"></i>
-    <p>Este horario está en <strong>{{ semanaSeleccionada.estado }}</strong> y no es visible para el personal.
-      @if (semanaSeleccionada.estado === 'borrador') { Cámbielo a <strong>Activo</strong> para que sea el horario oficial. }</p>
+    <p>Tiene {{ semanaSeleccionada.porPublicar }} colaborador(es) de su área sin publicar: el personal aún no ve esos turnos.</p>
   </div>
 }
 
@@ -126,8 +134,9 @@
                     <div class="min-w-0">
                       <p class="font-medium text-stone-900">{{ emp.empleadoNombre }}</p>
                       <span [class]="getRolClass(emp.empleadoRol)">{{ getRolLabel(emp.empleadoRol) }}</span>
+                      @if (emp.publicado === false) { <span class="badge-amber ml-1" data-sin-publicar>Sin publicar</span> }
                     </div>
-                    @if (tienePermiso()) {
+                    @if (emp.editable) {
                       <button type="button" class="btn-icon shrink-0" title="Horario base" aria-label="Horario base"
                               data-horario-base (click)="editarHorarioBase(emp)"><i class="bi bi-calendar-week"></i></button>
                     }
@@ -138,7 +147,7 @@
                   <td class="border-t border-stone-100 p-1">
                     @let almorzando = enRefrigerio(f, dia);
                     <button type="button" class="relative flex min-h-16 w-full flex-col items-center justify-center rounded-lg py-1 text-xs ring-1 ring-inset ring-stone-200 transition"
-                            [class]="(almorzando ? 'bg-oro-50' : getTipoDiaClass(dia)) + (tienePermiso() && dia ? ' hover:ring-2 hover:ring-vino-300 cursor-pointer' : ' cursor-default')"
+                            [class]="(almorzando ? 'bg-oro-50' : getTipoDiaClass(dia)) + (emp.editable && dia ? ' hover:ring-2 hover:ring-vino-300 cursor-pointer' : ' cursor-default')"
                             [class.ring-vino-400]="esHoy(f)"
                             (click)="dia && editarDia(emp, dia)">
                       @if (dia?.origenTipoDia === 'solicitud_aprobada') {
@@ -194,7 +203,7 @@
       </div>
     }
   </div>
-  @if (tienePermiso()) {
+  @if (puedeArmar()) {
     <p class="field-help mt-3"><i class="bi bi-info-circle"></i> Haga clic en una celda para editar la semana del colaborador.
       Los días con <i class="bi bi-bookmark-check-fill text-emerald-600"></i> vienen de una solicitud aprobada y los
       <i class="bi bi-hourglass-split text-sky-700"></i> están reservados para una compensación (se aprueba al publicar la semana; no se les asigna turno).

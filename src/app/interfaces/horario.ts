@@ -92,6 +92,7 @@ export interface DetalleHorarioDia {
   origenTipoDia?: string;  // "manual" | "solicitud_aprobada" | "reserva_solicitud" | "sin_horario_base"
   solicitudId?: number;    // ID de solicitud si viene de una aprobada
   esHoy?: boolean;         // true si es el día actual
+  publicado?: boolean;     // el personal ya ve este día
 }
 
 // Horarios de un empleado en una semana específica
@@ -101,6 +102,8 @@ export interface EmpleadoHorarioSemanal {
   empleadoRol: string;
   empleadoCargo: string;
   empleadoDepartamento?: string;
+  editable?: boolean;      // el usuario puede editar y publicar a esta persona
+  publicado?: boolean;     // todos sus días están publicados
   dias: { [fecha: string]: DetalleHorarioDia }; // Map: fecha ISO -> detalle
 }
 
@@ -123,6 +126,10 @@ export interface HorarioSemanalResponse {
   colaboradoresAgregados?: number; // al copiar: quienes no estaban en la semana origen
   feriados?: Record<string, string>; // feriados de la semana: fecha → descripción
   avisos?: string[]; // tras editar: días reservados que no se cambiaron y días bajo la cobertura mínima
+  porPublicar?: number;         // personas a cargo del usuario con días sin publicar
+  puedeCambiarEstado?: boolean; // gerencia y admin: estado de toda la semana
+  puedeEliminar?: boolean;      // gerencia y admin, sin filas publicadas
+  existente?: boolean;          // al crear o copiar: la semana ya existía y se abrió esa
 }
 
 // Lista resumida de semanas (para selector)

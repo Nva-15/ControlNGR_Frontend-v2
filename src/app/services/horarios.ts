@@ -239,6 +239,20 @@ export class HorariosService {
     );
   }
 
+  /** Publica las filas sin publicar de la gente a cargo del usuario. */
+  publicarArea(semanaId: number): Observable<HorarioSemanalResponse> {
+    return this.http.post<HorarioSemanalResponse>(`${this.apiUrlSemanal}/${semanaId}/publicar`, {}).pipe(
+      catchError(this.handleError)
+    );
+  }
+
+  /** Despublica, desde hoy, las filas de la gente a cargo del usuario. */
+  despublicarArea(semanaId: number): Observable<HorarioSemanalResponse> {
+    return this.http.post<HorarioSemanalResponse>(`${this.apiUrlSemanal}/${semanaId}/despublicar`, {}).pipe(
+      catchError(this.handleError)
+    );
+  }
+
   eliminarSemana(semanaId: number): Observable<any> {
     return this.http.delete(`${this.apiUrlSemanal}/${semanaId}`).pipe(
       catchError(this.handleError)

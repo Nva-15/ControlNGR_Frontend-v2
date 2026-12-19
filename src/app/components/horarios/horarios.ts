@@ -236,7 +236,7 @@ export class HorariosComponent implements OnInit, OnDestroy {
 
   // Filtrar semanas visibles según rol y fechas
   filtrarSemanasVisibles(semanas: HorarioSemanalResponse[]): HorarioSemanalResponse[] {
-    const esRolBasico = !this.tienePermiso();
+    // Qué semanas y filas ve cada uno lo decide el servidor (borradores solo para quien arma el horario)
     const hoy = new Date();
     hoy.setHours(0, 0, 0, 0);
 
@@ -248,11 +248,6 @@ export class HorariosComponent implements OnInit, OnDestroy {
     inicioSemanaAnterior.setDate(inicioSemanaAnterior.getDate() - 7);
 
     return semanas.filter(semana => {
-      // Para roles básicos (tecnico, hd, noc): solo mostrar horarios activos
-      if (esRolBasico && semana.estado !== 'activo') {
-        return false;
-      }
-
       // Filtrar por fechas: mostrar semana anterior, actual y futuras
       const fechaInicioSemana = new Date(semana.fechaInicio + 'T00:00:00');
       fechaInicioSemana.setHours(0, 0, 0, 0);
@@ -491,7 +486,11 @@ export class HorariosComponent implements OnInit, OnDestroy {
     this.isLoading = true;
     this.horariosService.generarSemana(request).subscribe({
       next: (semana) => {
-        this.notification.success(`Semana "${semana.nombre}" creada correctamente`, 'Éxito');
+        if (semana.existente) {
+          this.notification.info('La semana ya existía: se abrió la existente.', 'Semana existente', 7000);
+        } else {
+          this.notification.success(`Semana "${semana.nombre}" creada correctamente`, 'Éxito');
+        }
         this.avisarAgregados(semana);
         this.cerrarModalCrear();
         this.cargarSemanas();
@@ -528,7 +527,11 @@ export class HorariosComponent implements OnInit, OnDestroy {
       this.formatDate(fechaInicio)
     ).subscribe({
       next: (semana) => {
-        this.notification.success(`Semana "${semana.nombre}" copiada correctamente`, 'Éxito');
+        if (semana.existente) {
+          this.notification.info('La semana siguiente ya existía: se abrió la existente, sin copiar.', 'Semana existente', 7000);
+        } else {
+          this.notification.success(`Semana "${semana.nombre}" copiada correctamente`, 'Éxito');
+        }
         this.avisarAgregados(semana);
         this.cargarSemanas();
         this.seleccionarSemana(semana.id);
@@ -565,10 +568,54 @@ export class HorariosComponent implements OnInit, OnDestroy {
     });
   }
 
+  // ========== PUBLICAR POR ÁREA ==========
+
+  /** Quien arma el horario: jefaturas y supervisores, o quien tiene a su cargo alguna fila de la semana. */
+  puedeArmar(): boolean {
+    return this.tienePermiso() || !!this.semanaSeleccionada?.empleados?.some(e => e.editable);
+  }
+
+  publicarArea() {
+    if (!this.semanaSeleccionada) return;
+    const id = this.semanaSeleccionada.id;
+    const reservasAntes = this.contarReservas(this.semanaSeleccionada);
+    this.horariosService.publicarArea(id).subscribe({
+      next: (semana) => {
+        this.notification.success('Se publicó el horario de su área: el personal ya ve sus turnos.', 'Publicado');
+        for (const aviso of semana.avisos || []) this.notification.warning(aviso, 'Aviso', 9000);
+        if (reservasAntes > 0) {
+          this.notification.info('Las compensaciones reservadas de las personas publicadas se aprobaron.', 'Compensaciones', 7000);
+        }
+        this.cargarSemanas();
+        this.seleccionarSemana(id);
+      },
+      error: (err) => this.notification.error(err || 'Error al publicar', 'Error')
+    });
+  }
+
+  async despublicarArea() {
+    if (!this.semanaSeleccionada) return;
+    const ok = await this.notification.confirm({
+      title: 'Despublicar mi área',
+      message: 'El personal de su área dejará de ver sus turnos desde hoy. Los días ya pasados siguen publicados.',
+      confirmText: 'Despublicar', type: 'warning'
+    });
+    if (!ok || !this.semanaSeleccionada) return;
+    const id = this.semanaSeleccionada.id;
+    this.horariosService.despublicarArea(id).subscribe({
+      next: () => {
+        this.notification.success('Se despublicó el horario de su área desde hoy.', 'Despublicado');
+        this.cargarSemanas();
+        this.seleccionarSemana(id);
+      },
+      error: (err) => this.notification.error(err || 'Error al despublicar', 'Error')
+    });
+  }
+
   async eliminarSemana() {
     if (!this.semanaSeleccionada) return;
-    if (this.semanaSeleccionada.estado !== 'borrador') {
-      this.notification.warning('Solo se pueden eliminar semanas en estado borrador', 'Aviso');
+    if (!this.semanaSeleccionada.puedeEliminar) {
+      this.notification.warning('No se puede eliminar: hay horarios publicados en esta semana. Despublíquelos primero.', 'Aviso');
       return;
     }
 
@@ -600,7 +647,7 @@ export class HorariosComponent implements OnInit, OnDestroy {
 
   /** Clic en un día: abre la semana del colaborador, un renglón por día, con ese día ya marcado. */
   editarDia(empleado: EmpleadoHorarioSemanal, dia: DetalleHorarioDia) {
-    if (!this.tienePermiso() || !this.semanaSeleccionada) return;
+    if (!empleado.editable || !this.semanaSeleccionada) return;
     const dias: DiaEditorTurno[] = [];
     for (const f of this.getFechasDeSemana()) {
       const d = empleado.dias[f];
@@ -629,7 +676,7 @@ export class HorariosComponent implements OnInit, OnDestroy {
 
   /** Horario base del colaborador (lunes a domingo): se usa para ingresos nuevos y días sin horario. */
   editarHorarioBase(empleado: EmpleadoHorarioSemanal) {
-    if (!this.tienePermiso()) return;
+    if (!empleado.editable) return;
     this.horariosService.getHorariosPorEmpleado(empleado.empleadoId).subscribe({
       next: base => {
         const porDia = new Map(base.map(h => [h.diaSemana, h]));
@@ -744,7 +791,7 @@ export class HorariosComponent implements OnInit, OnDestroy {
 
   /** Formulario de un solo día. */
   abrirEditorDia(empleado: EmpleadoHorarioSemanal, dia: DetalleHorarioDia) {
-    if (!this.tienePermiso()) return;
+    if (!empleado.editable) return;
     if (this.esReserva(dia)) {
       this.notification.warning('Este día está reservado para una compensación: no se le asigna turno. '
         + 'Se aprobará al publicar la semana; si corresponde, decídala en Solicitudes → Por aprobar.', 'Día reservado');
