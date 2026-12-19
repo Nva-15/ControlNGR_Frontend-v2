@@ -1,3 +1,4 @@
+import { TipoAcceso } from '../utils/roles';
 import { SaldoResumen } from './saldo';
 
 export interface Parametro {
@@ -67,6 +68,18 @@ export interface TipoUsuario {
   marcaAsistencia: boolean;
   esSistema: boolean;
   activo: boolean;
+  /** GERENCIA, JEFATURA, SUPERVISION o PERSONAL. */
+  tipoAcceso: TipoAcceso;
+}
+
+/** Datos para crear un rol desde el panel (el código sale del nombre). */
+export interface NuevoRol {
+  nombre: string;
+  nivelJerarquia: number;
+  tipoAcceso: TipoAcceso;
+  puedeSolicitar: boolean;
+  marcaAsistencia: boolean;
+  conHorario: boolean;
 }
 
 /** Excepción de alcance para una persona: agrega o quita un rol. */

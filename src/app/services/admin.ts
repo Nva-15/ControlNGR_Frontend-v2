@@ -5,7 +5,7 @@ import { HttpClient, HttpEvent, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { ApiConfigService } from './api-config.service';
 import {
-  AprobacionAutomatica, Pagina, CopiaFeriados, Departamento, EstadoRespaldos, ProgramacionRespaldo, Respaldo, Feriado, Parametro, RolAsistencia, ReglaAprobacion, ReglaAlcance, PropioRol, AlcanceEmpleado, SaldoEmpleado, SegmentoRed, TipoUsuario, UsuarioAdmin, Puesto } from '../interfaces/admin';
+  AprobacionAutomatica, Pagina, CopiaFeriados, Departamento, EstadoRespaldos, ProgramacionRespaldo, Respaldo, Feriado, Parametro, RolAsistencia, ReglaAprobacion, ReglaAlcance, PropioRol, AlcanceEmpleado, SaldoEmpleado, SegmentoRed, TipoUsuario, NuevoRol, UsuarioAdmin, Puesto } from '../interfaces/admin';
 import { MotivoLicencia, TipoSolicitud } from '../interfaces/solicitud';
 import { ModoEquipo, ModoMarcacion } from '../interfaces/facial';
 import { parametros } from '../utils/filtros';
@@ -107,6 +107,12 @@ export class AdminService {
   tiposUsuario(): Observable<TipoUsuario[]> { return this.http.get<TipoUsuario[]>(`${this.url}/tipos-usuario`); }
   actualizarTipoUsuario(t: TipoUsuario): Observable<TipoUsuario> {
     return this.http.put<TipoUsuario>(`${this.url}/tipos-usuario/${t.id}`, t);
+  }
+  crearTipoUsuario(d: NuevoRol): Observable<TipoUsuario> {
+    return this.http.post<TipoUsuario>(`${this.url}/tipos-usuario`, d);
+  }
+  eliminarTipoUsuario(id: number): Observable<{ success: boolean; message: string }> {
+    return this.http.delete<{ success: boolean; message: string }>(`${this.url}/tipos-usuario/${id}`);
   }
   reglas(): Observable<ReglaAprobacion[]> { return this.http.get<ReglaAprobacion[]>(`${this.url}/reglas-aprobacion`); }
   crearRegla(solicitanteId: number, aprobadorId: number): Observable<ReglaAprobacion[]> {

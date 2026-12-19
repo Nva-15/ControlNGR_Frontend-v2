@@ -5,10 +5,11 @@ import { RouterLink } from '@angular/router';
 import { AdminService } from '../../../services/admin';
 import { EmpleadosService } from '../../../services/empleados';
 import { EmpleadoResponse } from '../../../interfaces/empleado';
-import { esGestion } from '../../../utils/roles';
+import { TipoAcceso, esGestion } from '../../../utils/roles';
+import { ModalComponent } from '../../shared/modal/modal.component';
 import { RolesCatalogoService } from '../../../services/roles-catalogo';
 import { NotificationService } from '../../../services/notification.service';
-import { AlcanceEmpleado, PropioRol, ReglaAlcance, ReglaAprobacion, RolAsistencia, TipoUsuario } from '../../../interfaces/admin';
+import { AlcanceEmpleado, NuevoRol, PropioRol, ReglaAlcance, ReglaAprobacion, RolAsistencia, TipoUsuario } from '../../../interfaces/admin';
 import { mensajeError } from '../../../utils/format';
 
 /** Una fila de "¿Quién está a cargo de quién?": "A cargo" vive en reglas_aprobacion y "Solo ve" en reglas_alcance (VE). */
@@ -17,27 +18,35 @@ interface Relacion { id: number; relacion: 'GESTIONA' | 'VE'; personal: string; 
 @Component({
   selector: 'app-admin-roles',
   standalone: true,
-  imports: [FormsModule, RouterLink],
+  imports: [FormsModule, RouterLink, ModalComponent],
   template: `
     <div class="space-y-6">
       <section class="card">
-        <div class="card-header"><h3 class="card-title">Roles</h3></div>
+        <div class="card-header">
+          <h3 class="card-title">Roles</h3>
+          <button class="btn-primary btn-sm" data-accion="nuevo-rol" (click)="abrirNuevo()"><i class="bi bi-plus-lg"></i> Nuevo rol</button>
+        </div>
         <div class="table-wrap">
           <table class="table">
             <thead><tr>
-              <th>Rol</th><th class="text-center">Empleados</th><th>Nivel</th><th class="text-center">Registra solicitudes</th>
+              <th>Rol</th><th class="text-center">Empleados</th><th>Nivel</th><th>Tipo de acceso</th><th class="text-center">Registra solicitudes</th>
               <th class="text-center">Marca asistencia</th><th class="text-center" title="Recibe horario y aparece en el reporte de asistencia con tardanzas">Con horario</th>
-              <th class="text-center">Activo</th>
+              <th class="text-center">Activo</th><th></th>
             </tr></thead>
             <tbody>
               @for (t of roles; track t.id) {
                 <tr [attr.data-rol]="t.codigo">
                   <td><p class="font-medium">{{ t.nombre }}</p></td>
                   @if (t.esSistema) {
-                    <td colspan="6" class="text-xs text-stone-500">Cuenta técnica del panel maestro (no editable)</td>
+                    <td colspan="8" class="text-xs text-stone-500">Cuenta técnica del panel maestro (no editable)</td>
                   } @else {
                     <td class="text-center tabular-nums">{{ asistencia(t)?.empleados ?? '—' }}</td>
                     <td><input type="number" class="input w-20 py-1!" [(ngModel)]="t.nivelJerarquia" (change)="guardarRol(t)" /></td>
+                    <td>
+                      <select class="select w-36 py-1!" data-campo="tipo-acceso" [ngModel]="t.tipoAcceso" (ngModelChange)="cambiarTipo(t, $event, sel)" #sel>
+                        @for (o of tipos; track o.valor) { <option [value]="o.valor">{{ o.nombre }}</option> }
+                      </select>
+                    </td>
                     <td class="text-center"><input type="checkbox" class="checkbox" [(ngModel)]="t.puedeSolicitar" (change)="guardarRol(t)" /></td>
                     @if (asistencia(t); as a) {
                       <td class="text-center">
@@ -52,11 +61,23 @@ interface Relacion { id: number; relacion: 'GESTIONA' | 'VE'; personal: string; 
                       </td>
                     } @else { <td></td><td></td> }
                     <td class="text-center"><input type="checkbox" class="checkbox" [(ngModel)]="t.activo" (change)="guardarRol(t)" /></td>
+                    <td class="text-right">
+                      @if (asistencia(t)?.empleados === 0) {
+                        <button class="btn-icon accion-eliminar" data-accion="eliminar-rol" title="Eliminar rol" (click)="eliminarRol(t)"><i class="bi bi-trash"></i></button>
+                      }
+                    </td>
                   }
                 </tr>
               }
             </tbody>
           </table>
+        </div>
+        <div class="field-help px-5 pt-3 space-y-0.5" data-ayuda="tipos-acceso">
+          <p><b>Tipo de acceso</b> (cada tipo incluye lo del anterior):</p>
+          <p><b>Personal</b>: inicio, perfil, sus saldos y solicitudes, eventos, marcar asistencia y ver su horario.</p>
+          <p><b>Supervisión</b>: puede tener gente a cargo; empleados, horarios y reportes de su línea, eventos y herramientas.</p>
+          <p><b>Jefatura</b>: además administra accesos (usuario, contraseña y rol) de su línea y ve todos sus departamentos.</p>
+          <p><b>Gerencia</b>: ve a toda la empresa, cambia el estado de la semana y ve solicitudes y saldos de todos.</p>
         </div>
         <p class="field-help px-5 pb-4 pt-2">
           <b>Con horario</b>: recibe horario y aparece en el reporte con tardanzas. Sin marcar, el rol tiene <b>horario flexible</b>: marca cualquier día, sin tardanzas,
@@ -193,6 +214,31 @@ interface Relacion { id: number; relacion: 'GESTIONA' | 'VE'; personal: string; 
         </div>
       </section>
     </div>
+
+    <app-modal [abierto]="!!nuevo" titulo="Nuevo rol" (cerrar)="nuevo = null">
+      @if (nuevo; as n) {
+        <div class="space-y-4" data-form="nuevo-rol">
+          <div><label class="label">Nombre</label><input class="input" data-campo="nuevo-nombre" maxlength="60" [(ngModel)]="n.nombre" /></div>
+          <div class="grid gap-4 sm:grid-cols-2">
+            <div><label class="label">Nivel</label><input class="input" type="number" min="1" max="99" data-campo="nuevo-nivel" [(ngModel)]="n.nivelJerarquia" /></div>
+            <div>
+              <label class="label">Tipo de acceso</label>
+              <select class="select" data-campo="nuevo-tipo" [(ngModel)]="n.tipoAcceso">
+                @for (o of tipos; track o.valor) { <option [value]="o.valor">{{ o.nombre }}</option> }
+              </select>
+            </div>
+          </div>
+          <label class="flex items-center gap-2 text-sm"><input type="checkbox" class="checkbox" [(ngModel)]="n.puedeSolicitar" /> Registra solicitudes</label>
+          <label class="flex items-center gap-2 text-sm"><input type="checkbox" class="checkbox" [(ngModel)]="n.marcaAsistencia" (ngModelChange)="!$event && (n.conHorario = false)" /> Marca asistencia</label>
+          <label class="flex items-center gap-2 text-sm"><input type="checkbox" class="checkbox" [disabled]="!n.marcaAsistencia" [(ngModel)]="n.conHorario" /> Con horario</label>
+          <p class="field-help">Después agregue a quién gestiona en la tabla de abajo y cree un puesto para asignar personas.</p>
+        </div>
+      }
+      <div footer class="flex gap-2">
+        <button class="btn-secondary" (click)="nuevo = null">Cancelar</button>
+        <button class="btn-primary" data-accion="crear-rol" [disabled]="!nuevo?.nombre?.trim() || creando" (click)="crearRol()">Crear rol</button>
+      </div>
+    </app-modal>
   `
 })
 export class AdminRolesComponent implements OnInit {
@@ -313,6 +359,70 @@ export class AdminRolesComponent implements OnInit {
       },
       error: e => { this.guardando = null; this.notification.error(mensajeError(e)); this.cargarAsistencia(); }
     });
+  }
+
+  readonly tipos: { valor: TipoAcceso; nombre: string }[] = [
+    { valor: 'GERENCIA', nombre: 'Gerencia' },
+    { valor: 'JEFATURA', nombre: 'Jefatura' },
+    { valor: 'SUPERVISION', nombre: 'Supervisión' },
+    { valor: 'PERSONAL', nombre: 'Personal' },
+  ];
+  nuevo: NuevoRol | null = null;
+  creando = false;
+
+  nombreTipo(t: string) { return this.tipos.find(o => o.valor === t)?.nombre ?? t; }
+
+  abrirNuevo() {
+    this.nuevo = { nombre: '', nivelJerarquia: 10, tipoAcceso: 'PERSONAL', puedeSolicitar: true, marcaAsistencia: true, conHorario: true };
+  }
+
+  crearRol() {
+    if (!this.nuevo) return;
+    this.creando = true;
+    this.admin.crearTipoUsuario({ ...this.nuevo, nombre: this.nuevo.nombre.trim() }).subscribe({
+      next: t => {
+        this.creando = false;
+        this.nuevo = null;
+        this.notification.success(`Rol "${t.nombre}" creado.`);
+        this.recargarRoles();
+      },
+      error: e => { this.creando = false; this.notification.error(mensajeError(e)); }
+    });
+  }
+
+  async cambiarTipo(t: TipoUsuario, tipo: TipoAcceso, sel: HTMLSelectElement) {
+    const anterior = t.tipoAcceso;
+    if (tipo === anterior) return;
+    const n = this.asistencia(t)?.empleados ?? 0;
+    const ok = await this.notification.confirm({
+      title: 'Cambiar tipo de acceso',
+      message: `${n} persona(s) con el rol ${t.nombre} pasarán a tener acceso de ${this.nombreTipo(tipo)}.`,
+      confirmText: 'Cambiar'
+    });
+    if (!ok) { sel.value = anterior; return; }
+    t.tipoAcceso = tipo;
+    this.admin.actualizarTipoUsuario(t).subscribe({
+      next: () => { this.notification.success(`Rol "${t.nombre}": acceso de ${this.nombreTipo(tipo)}.`); this.catalogo.recargar().subscribe(); },
+      error: e => { t.tipoAcceso = anterior; sel.value = anterior; this.notification.error(mensajeError(e)); }
+    });
+  }
+
+  async eliminarRol(t: TipoUsuario) {
+    const ok = await this.notification.confirm({
+      title: 'Eliminar rol', message: `Se eliminará el rol ${t.nombre} y sus reglas de a cargo y excepciones.`,
+      confirmText: 'Eliminar', type: 'danger'
+    });
+    if (!ok) return;
+    this.admin.eliminarTipoUsuario(t.id).subscribe({
+      next: () => { this.notification.success(`Rol "${t.nombre}" eliminado.`); this.recargarRoles(); this.cargarReglas(); this.cargarExcepciones(); },
+      error: e => this.notification.error(mensajeError(e))
+    });
+  }
+
+  private recargarRoles() {
+    this.admin.tiposUsuario().subscribe(r => this.roles = r);
+    this.cargarAsistencia();
+    this.catalogo.recargar().subscribe();
   }
 
   guardarRol(t: TipoUsuario) {
