@@ -1,9 +1,9 @@
-import { Component, EventEmitter, HostListener, Input, OnChanges, Output, SimpleChanges } from '@angular/core';
+import { Component, EventEmitter, HostListener, Input, inject, OnChanges, Output, SimpleChanges } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ModalComponent } from '../shared/modal/modal.component';
-import { DiaTurnoPayload, TurnoSemanaPayload } from '../../services/horarios';
-import { FuncionTurno } from '../../interfaces/horario';
-import { hoyIso } from '../../utils/format';
+import { DiaTurnoPayload, HorariosService, TurnoSemanaPayload } from '../../services/horarios';
+import { FuncionTurno, TurnoCatalogo } from '../../interfaces/horario';
+import { hoyIso, mensajeError } from '../../utils/format';
 import {
   CONFIG_TURNOS_DEFECTO, ConfigTurnos, duracionMinutos, entradaSugerida, formatoHoras, refrigerioSugerido,
   salidaSugerida, textoJornada
@@ -71,6 +71,8 @@ interface Ficha {
   funciones: string[];
   /** Nombre del turno en el catálogo, si tiene. */
   nombre?: string | null;
+  /** false: turno que la persona ya tiene pero no está en el catálogo. */
+  enCatalogo?: boolean;
 }
 
 /**
@@ -102,6 +104,9 @@ interface Ficha {
                   <span class="flex items-center gap-1 text-[11px] text-stone-500" [title]="f.nombre || ''">{{ f.nombre || (f.turno === 'tarde' ? 'Tarde' : 'Mañana') }} · {{ horas(f) }}
                     @for (c of f.funciones; track c) { <span class="rounded-full bg-sky-700 px-1.5 text-[10px] font-bold text-white">{{ c }}</span> }
                   </span>
+                  @if (f.enCatalogo === false) {
+                    <span class="mt-0.5 text-[10px] italic text-stone-400" title="Lo tiene asignado, pero no está en el catálogo de turnos" data-fuera-catalogo>fuera del catálogo</span>
+                  }
                 } @else if (f.tipo === 'descanso') {
                   <span class="text-sm font-bold text-indigo-800"><i class="bi bi-moon-stars"></i> Descanso</span>
                   <span class="text-[11px] text-indigo-700">{{ config.maxDescansos }} por semana, obligatorio</span>
@@ -221,9 +226,24 @@ interface Ficha {
                 <span>{{ jornada(panel.ficha) }}</span>
               </div>
             }
+            @if (!panel.fila) {
+              <div class="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border border-stone-200 bg-superficie p-2.5 text-sm">
+                <label class="flex items-center gap-2">
+                  <input type="checkbox" class="checkbox" [(ngModel)]="panel.guardarCatalogo" data-guardar-catalogo />
+                  <span class="font-medium text-stone-800">Guardar en el catálogo de turnos</span>
+                </label>
+                @if (panel.guardarCatalogo) {
+                  <input type="text" class="input w-56 py-1! text-sm" maxlength="60" placeholder="Nombre (opcional), p. ej. Soporte tarde"
+                         [(ngModel)]="panel.nombre" aria-label="Nombre del turno" data-nombre-catalogo />
+                }
+                <span class="w-full text-xs text-stone-500">{{ panel.guardarCatalogo
+                  ? 'Quedará en Turnos y funciones y se ofrecerá al armar otros horarios.'
+                  : 'Solo se usará en este horario; no se guarda en el catálogo.' }}</span>
+              </div>
+            }
             <div class="mt-3 flex flex-wrap items-center gap-2">
-              <button type="button" class="btn-primary btn-sm" [disabled]="!fichaValida(panel.ficha)" (click)="confirmarPanel()" data-panel-aplicar>
-                {{ panel.fila ? 'Aplicar a ' + panel.fila.dia.etiqueta : 'Agregar turno' }}</button>
+              <button type="button" class="btn-primary btn-sm" [disabled]="!fichaValida(panel.ficha) || agregandoCatalogo" (click)="confirmarPanel()" data-panel-aplicar>
+                {{ panel.fila ? 'Aplicar a ' + panel.fila.dia.etiqueta : agregandoCatalogo ? 'Guardando...' : 'Agregar turno' }}</button>
               @if (panel.fila && permiteMasOpciones) {
                 <button type="button" class="btn-ghost btn-sm" (click)="masOpciones()" data-mas-opciones>Permiso u otro tipo de día…</button>
               }
@@ -281,6 +301,10 @@ export class EditorTurnoComponent implements OnChanges {
   @Output() cerrar = new EventEmitter<void>();
   /** Abrir el formulario completo de un día (clave del día). */
   @Output() editarUnDia = new EventEmitter<string>();
+  /** Se agregó un turno al catálogo desde "Otro turno" (para refrescar la lista). */
+  @Output() turnoCatalogoAgregado = new EventEmitter<TurnoCatalogo>();
+
+  private horariosService = inject(HorariosService);
 
   readonly turnos: { valor: Turno; texto: string }[] = [
     { valor: 'manana', texto: 'Mañana' },
@@ -295,7 +319,8 @@ export class EditorTurnoComponent implements OnChanges {
   filas: Fila[] = [];
   fichas: Ficha[] = [];
   seleccionada: Ficha | null = null;
-  panel: { fila: Fila | null; ficha: Ficha } | null = null;
+  panel: { fila: Fila | null; ficha: Ficha; guardarCatalogo?: boolean; nombre?: string } | null = null;
+  agregandoCatalogo = false;
   aviso = '';
   guardarComoBase = false;
   vigencia = '';
@@ -326,11 +351,15 @@ export class EditorTurnoComponent implements OnChanges {
       const k = this.claveFicha(f);
       const ya = normales.find(x => this.claveFicha(x) === k);
       // Si la persona ya tiene un turno del catálogo, la ficha toma su nombre
-      if (ya) { if (!ya.nombre && f.nombre) ya.nombre = f.nombre; return; }
+      if (ya) {
+        if (!ya.nombre && f.nombre) ya.nombre = f.nombre;
+        if (f.enCatalogo) ya.enCatalogo = true;
+        return;
+      }
       if (!vistas.has(k) && f.entrada && f.salida) { vistas.add(k); normales.push(f); }
     };
     // Primero los turnos que la persona ya tiene; luego todo el catálogo
-    for (const f of this.filas) if (!f.dia.bloqueado && f.estado === 'normal' && f.dia.horaEntrada) agregar(this.fichaDeFila(f));
+    for (const f of this.filas) if (!f.dia.bloqueado && f.estado === 'normal' && f.dia.horaEntrada) agregar({ ...this.fichaDeFila(f), enCatalogo: false });
     for (const p of this.plantillas) agregar(this.fichaDePlantilla(p));
     const fichas = normales;
     for (const t of ['manana', 'tarde'] as Turno[]) {
@@ -367,7 +396,7 @@ export class EditorTurnoComponent implements OnChanges {
       entrada: (p.horaEntrada || '').substring(0, 5), salida: (p.horaSalida || '').substring(0, 5),
       almInicio: (p.horaAlmuerzoInicio || '').substring(0, 5), almFin: (p.horaAlmuerzoFin || '').substring(0, 5),
       funciones: [...(p.funciones || [])],
-      nombre: p.nombre
+      nombre: p.nombre, enCatalogo: true
     };
     if (f.turno === 'manana' && !f.almInicio) this.refrigerio(f);
     return f;
@@ -532,7 +561,7 @@ export class EditorTurnoComponent implements OnChanges {
   }
 
   abrirNueva() {
-    this.panel = { fila: null, ficha: this.fichaSugerida('manana') };
+    this.panel = { fila: null, ficha: this.fichaSugerida('manana'), guardarCatalogo: true, nombre: '' };
   }
 
   /** Al escribir la entrada se deduce el turno (desde las 13:00, tarde) y se recalcula la salida. */
@@ -559,14 +588,46 @@ export class EditorTurnoComponent implements OnChanges {
         return;
       }
       this.ponerFicha(fila, ficha);
+    } else if (this.panel.guardarCatalogo) {
+      // Otro turno que queda en el catálogo (si ya hay uno igual, el servidor devuelve ese)
+      this.agregandoCatalogo = true;
+      this.horariosService.agregarTurnoCatalogo({
+        nombre: this.panel.nombre?.trim() || null, turno: ficha.turno,
+        horaEntrada: ficha.entrada, horaSalida: ficha.salida,
+        horaAlmuerzoInicio: ficha.turno === 'manana' ? ficha.almInicio || null : null,
+        horaAlmuerzoFin: ficha.turno === 'manana' ? ficha.almFin || null : null,
+        funciones: [...ficha.funciones]
+      }).subscribe({
+        next: t => {
+          this.agregandoCatalogo = false;
+          this.agregarFicha({ ...ficha, nombre: t.nombre ?? null, enCatalogo: true });
+          this.turnoCatalogoAgregado.emit(t);
+          this.panel = null;
+        },
+        error: e => {
+          this.agregandoCatalogo = false;
+          this.avisar(mensajeError(e, 'No se pudo guardar el turno en el catálogo'));
+        }
+      });
+      return;
     } else {
-      // Otro turno: se agrega como ficha y queda elegido para tocar los días
-      const k = this.claveFicha(ficha);
-      const existente = this.fichas.find(x => this.claveFicha(x) === k);
-      if (!existente) this.fichas.splice(this.fichas.findIndex(x => x.tipo !== 'normal'), 0, ficha);
-      this.seleccionada = existente ?? ficha;
+      // Otro turno solo para este horario
+      this.agregarFicha(ficha);
     }
     this.panel = null;
+  }
+
+  /** Agrega la ficha (o toma la igual que ya exista) y la deja elegida para tocar los días. */
+  private agregarFicha(ficha: Ficha) {
+    const k = this.claveFicha(ficha);
+    const existente = this.fichas.find(x => this.claveFicha(x) === k);
+    if (existente) {
+      if (ficha.enCatalogo) existente.enCatalogo = true;
+      if (!existente.nombre && ficha.nombre) existente.nombre = ficha.nombre;
+    } else {
+      this.fichas.splice(this.fichas.findIndex(x => x.tipo !== 'normal'), 0, ficha);
+    }
+    this.seleccionada = existente ?? ficha;
   }
 
   masOpciones() {

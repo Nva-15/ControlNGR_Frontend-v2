@@ -126,6 +126,12 @@ export class HorariosComponent implements OnInit, OnDestroy {
     { value: 'historico', label: 'Histórico', class: 'badge-blue' }
   ];
 
+  /** Catálogo de turnos que se ofrece en el editor (se recarga al agregar uno desde "Otro turno"). */
+  cargarTurnosCatalogo() {
+    this.horariosService.turnosCatalogo().subscribe(t => this.turnosCatalogo = t.map(x => ({ ...x,
+      horaAlmuerzoInicio: x.horaAlmuerzoInicio ?? undefined, horaAlmuerzoFin: x.horaAlmuerzoFin ?? undefined })));
+  }
+
   constructor() {
     this.horarioForm = this.initHorarioForm();
     this.semanaForm = this.initSemanaForm();
@@ -138,8 +144,7 @@ export class HorariosComponent implements OnInit, OnDestroy {
     });
     this.horariosService.configuracionTurnos().subscribe(c => this.configTurnos = c);
     this.horariosService.funcionesTurno().subscribe(f => this.funcionesTurno = f);
-    this.horariosService.turnosCatalogo().subscribe(t => this.turnosCatalogo = t.map(x => ({ ...x,
-      horaAlmuerzoInicio: x.horaAlmuerzoInicio ?? undefined, horaAlmuerzoFin: x.horaAlmuerzoFin ?? undefined })));
+    this.cargarTurnosCatalogo();
     this.cargarSemanas();
     this.intervaloAutoRefresh = setInterval(() => this.refrescarDatos(), 30000);
   }

@@ -59,11 +59,17 @@ export class HorariosService {
     return this.configTurnos$;
   }
 
-  /** Catálogo de funciones de turno (incluye las inactivas para mostrar las ya asignadas). */
   /** Catálogo de turnos que ofrece el editor (se administra en el panel admin). */
   turnosCatalogo(): Observable<TurnoCatalogo[]> {
     return this.http.get<TurnoCatalogo[]>(`${this.apiUrl}/turnos-catalogo`);
   }
+
+  /** "Otro turno" del editor: lo agrega al catálogo; si ya hay uno igual, devuelve ese. */
+  agregarTurnoCatalogo(turno: TurnoCatalogo): Observable<TurnoCatalogo> {
+    return this.http.post<TurnoCatalogo>(`${this.apiUrl}/turnos-catalogo`, turno);
+  }
+
+  /** Catálogo de funciones de turno (incluye las inactivas para mostrar las ya asignadas). */
 
   funcionesTurno(): Observable<FuncionTurno[]> {
     return this.http.get<FuncionTurno[]>(`${this.apiUrl}/funciones-turno`).pipe(catchError(() => of([])));

@@ -313,4 +313,5 @@
                   [permiteMasOpciones]="editor.modo === 'semana'"
                   [textoGuardar]="editor.modo === 'base' ? 'Guardar horario base' : 'Guardar semana'"
                   [guardando]="editor.guardando"
-                  (guardar)="guardarEditor($event)" (cerrar)="cerrarEditor()" (editarUnDia)="editarUnDia($event)" />
+                  (guardar)="guardarEditor($event)" (cerrar)="cerrarEditor()" (editarUnDia)="editarUnDia($event)"
+                  (turnoCatalogoAgregado)="cargarTurnosCatalogo()" />
