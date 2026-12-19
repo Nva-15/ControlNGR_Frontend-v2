@@ -254,7 +254,7 @@
         <div><label class="label">Entrada</label><input type="time" class="input" formControlName="horaEntrada" (change)="onEntradaChange()" /></div>
         <div><label class="label">Salida</label><input type="time" class="input" formControlName="horaSalida" /></div>
         @if (!esTurnoTarde()) {
-          <div><label class="label">Inicio de refrigerio</label><input type="time" class="input" formControlName="horaAlmuerzoInicio" /></div>
+          <div><label class="label">Inicio de refrigerio</label><input type="time" class="input" formControlName="horaAlmuerzoInicio" (change)="onRefrigerioChange()" /></div>
           <div><label class="label">Fin de refrigerio</label><input type="time" class="input" formControlName="horaAlmuerzoFin" /></div>
         }
       </div>

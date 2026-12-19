@@ -73,13 +73,13 @@ import { mensajeError } from '../../../utils/format';
           </div>
           @if (f.turno === 'manana') {
             <div class="grid gap-4 sm:grid-cols-2">
-              <div><label class="label">Inicio de refrigerio</label><input type="time" class="input" [(ngModel)]="f.horaAlmuerzoInicio" /></div>
-              <div><label class="label">Fin de refrigerio</label><input type="time" class="input" [(ngModel)]="f.horaAlmuerzoFin" /></div>
+              <div><label class="label">Inicio de refrigerio</label><input type="time" class="input" [ngModel]="f.horaAlmuerzoInicio" (ngModelChange)="cambiarRefrigerio(f, $event)" data-alm-inicio /></div>
+              <div><label class="label">Fin de refrigerio</label><input type="time" class="input" [(ngModel)]="f.horaAlmuerzoFin" data-alm-fin /></div>
             </div>
           } @else {
             <p class="field-help">El turno tarde no lleva refrigerio.</p>
           }
-          <p class="field-help -mt-2">Al cambiar la entrada se proponen la salida y el refrigerio según la jornada configurada abajo; puede cambiarlos.</p>
+          <p class="field-help -mt-2">Al cambiar la entrada se proponen la salida y el refrigerio según la jornada configurada abajo; al cambiar el inicio del refrigerio, su fin se calcula con la duración del refrigerio. Puede cambiarlos.</p>
           @if (funcionesActivas(f).length) {
             <div>
               <label class="label">Funciones <span class="font-normal text-stone-400">(opcional)</span></label>
@@ -208,6 +208,12 @@ export class AdminTurnosComponent implements OnInit {
     const r = f.turno === 'manana' ? refrigerioSugerido(entrada, this.config) : { inicio: '', fin: '' };
     f.horaAlmuerzoInicio = r.inicio;
     f.horaAlmuerzoFin = r.fin;
+  }
+
+  /** Al cambiar el inicio del refrigerio, el fin se calcula solo con su duración (1 h por defecto). */
+  cambiarRefrigerio(f: TurnoCatalogo, inicio: string) {
+    f.horaAlmuerzoInicio = inicio;
+    if (inicio) f.horaAlmuerzoFin = refrigerioSugerido(inicio, { ...this.config, refrigerioDespuesHoras: 0 }).fin;
   }
 
   cambiarTurno(f: TurnoCatalogo, turno: 'manana' | 'tarde') {

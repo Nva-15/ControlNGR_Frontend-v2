@@ -915,6 +915,13 @@ export class HorariosComponent implements OnInit, OnDestroy {
   }
 
   /** Salida = entrada + jornada del turno; refrigerio del turno mañana 4 h después de la entrada (editables). */
+  /** Al cambiar el inicio del refrigerio, el fin se calcula solo con su duración configurada (se puede cambiar). */
+  onRefrigerioChange() {
+    const inicio = this.horarioForm.get('horaAlmuerzoInicio')?.value;
+    if (!inicio) return;
+    this.horarioForm.patchValue({ horaAlmuerzoFin: refrigerioSugerido(inicio, { ...this.configTurnos, refrigerioDespuesHoras: 0 }).fin });
+  }
+
   onEntradaChange() {
     const turno = this.horarioForm.get('turno')?.value || 'manana';
     const entrada = this.horarioForm.get('horaEntrada')?.value || (turno === 'tarde' ? '14:00' : '08:00');
