@@ -5,7 +5,8 @@ import { EmpleadosService } from '../../services/empleados';
 import { EmpleadoResponse } from '../../interfaces/empleado';
 import { AvatarComponent } from '../shared/avatar/avatar.component';
 import { ModalComponent } from '../shared/modal/modal.component';
-import { ROLES, rolBadge, rolLabel } from '../../utils/roles';
+import { nivelDe, rolBadge, rolLabel, rolesCatalogo, tipoDe } from '../../utils/roles';
+import { RolesCatalogoService } from '../../services/roles-catalogo';
 import { normalizar } from '../../utils/filtros';
 import { fotoUrl } from '../../utils/format';
 import { ApiConfigService } from '../../services/api-config.service';
@@ -14,7 +15,6 @@ import { colorOrganigrama, esFilaPrincipal, iconoOrganigrama } from '../../utils
 import { forkJoin } from 'rxjs';
 
 const NEUTRO = '#78716c';
-const ALTA_DIRECCION: string[] = [ROLES.DIRECTOR, ROLES.GERENTE, ROLES.JEFE];
 
 /** Líderes técnicos primero, luego por nombre. */
 function porLiderazgo(a: EmpleadoResponse, b: EmpleadoResponse): number {
@@ -58,6 +58,7 @@ interface Cumple {
 export class OrganigramaComponent implements OnInit {
   private empService = inject(EmpleadosService);
   private api = inject(ApiConfigService);
+  private catalogo = inject(RolesCatalogoService);
 
   cargando = true;
   niveles: Nivel[] = [];
@@ -74,7 +75,7 @@ export class OrganigramaComponent implements OnInit {
 
   ngOnInit() {
     // Un departamento desactivado no se dibuja: los demás ocupan su lugar
-    forkJoin({ empleados: this.empService.getEmpleados(), departamentos: this.empService.departamentos() }).subscribe({
+    forkJoin({ empleados: this.empService.getEmpleados(), departamentos: this.empService.departamentos(), roles: this.catalogo.cargar() }).subscribe({
       next: ({ empleados: data, departamentos }) => {
         const activos = data.filter(e => e.activo !== false && e.departamentoActivo !== false).sort((a, b) => a.nombre.localeCompare(b.nombre));
         this.construir(activos, departamentos);
@@ -86,26 +87,29 @@ export class OrganigramaComponent implements OnInit {
   }
 
   private construir(empleados: EmpleadoResponse[], departamentos: DepartamentoLista[]) {
-    const rol = (e: EmpleadoResponse) => (e.rol || '').toLowerCase();
+    // Los niveles salen del tipo de acceso de cada rol (Panel maestro), no de su nombre
+    const tipo = (e: EmpleadoResponse) => tipoDe(e.rol);
+    const esAlta = (e: EmpleadoResponse) => tipo(e) === 'GERENCIA' || tipo(e) === 'JEFATURA';
+    const nivelDireccion = Math.max(0, ...rolesCatalogo().filter(r => r.tipoAcceso === 'GERENCIA').map(r => r.nivel));
     const deptoDe = (e: EmpleadoResponse) => e.departamentoNombre || 'Sin departamento';
-    const deptosEquipo = new Set(empleados.filter(e => !ALTA_DIRECCION.includes(rol(e))).map(deptoDe));
+    const deptosEquipo = new Set(empleados.filter(e => !esAlta(e)).map(deptoDe));
     // El departamento de la dirección y la gerencia es la cabecera del área, no un equipo
-    const deptosDireccion = new Set(empleados.filter(e => rol(e) === ROLES.DIRECTOR || rol(e) === ROLES.GERENTE).map(deptoDe));
+    const deptosDireccion = new Set(empleados.filter(e => tipo(e) === 'GERENCIA').map(deptoDe));
     const almacen = [...deptosEquipo].find(d => normalizar(d).includes('almacen'));
 
     // Gestores y jefaturas que dirigen un equipo se muestran dentro de él, como "Gestión"
     const equipoQueGestiona = (e: EmpleadoResponse): string | null => {
-      if (rol(e) === ROLES.GESTOR) return deptoDe(e);
-      if (rol(e) !== ROLES.JEFE) return null;
+      if (tipo(e) !== 'JEFATURA') return null;
       if (almacen && normalizar(e.cargo).includes('almacen')) return almacen;
       return deptosEquipo.has(deptoDe(e)) && !deptosDireccion.has(deptoDe(e)) ? deptoDe(e) : null;
     };
 
-    const de = (r: string) => empleados.filter(e => rol(e) === r && !equipoQueGestiona(e));
+    const de = (f: (e: EmpleadoResponse) => boolean) => empleados.filter(e => f(e) && !equipoQueGestiona(e));
+    const esDireccion = (e: EmpleadoResponse) => tipo(e) === 'GERENCIA' && nivelDe(e.rol) >= nivelDireccion;
     this.niveles = [
-      { titulo: 'Dirección', personas: de(ROLES.DIRECTOR) },
-      { titulo: 'Gerencia', personas: de(ROLES.GERENTE) },
-      { titulo: 'Jefatura', personas: de(ROLES.JEFE) },
+      { titulo: 'Dirección', personas: de(esDireccion) },
+      { titulo: 'Gerencia', personas: de(e => tipo(e) === 'GERENCIA' && !esDireccion(e)) },
+      { titulo: 'Jefatura', personas: de(e => tipo(e) === 'JEFATURA') },
     ].filter(n => n.personas.length);
 
     const enFranja = new Set(this.niveles.flatMap(n => n.personas.map(p => p.id)));
@@ -121,7 +125,7 @@ export class OrganigramaComponent implements OnInit {
         const g = grupo(gestiona);
         g.lideres.push(e);
         g.gestion = true;
-      } else if (rol(e) === ROLES.SUPERVISOR) {
+      } else if (tipo(e) === 'SUPERVISION') {
         const g = grupo(deptoDe(e));
         g.lideres.push(e);
         g.supervision = true;
@@ -150,7 +154,7 @@ export class OrganigramaComponent implements OnInit {
         || a.departamento.localeCompare(b.departamento));
 
     this.totalPersonas = empleados.length;
-    this.totalSupervisores = empleados.filter(e => rol(e) === ROLES.SUPERVISOR).length;
+    this.totalSupervisores = empleados.filter(e => tipo(e) === 'SUPERVISION').length;
   }
 
   // ---------- Búsqueda y vistas ----------

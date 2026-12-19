@@ -10,6 +10,8 @@ export interface UsuarioSesion {
   rolNombre: string;
   esAdmin: boolean;
   debeCambiarPassword: boolean;
+  /** GERENCIA, JEFATURA, SUPERVISION, PERSONAL o ADMIN. Falta en sesiones guardadas antes de esta version. */
+  tipoAcceso?: string;
 }
 
 export interface EmpleadoSesion {
@@ -45,6 +47,8 @@ export interface TokenVerifyResponse {
   valid: boolean;
   username?: string;
   rol?: string;
+  rolNombre?: string;
+  tipoAcceso?: string;
   debeCambiarPassword?: boolean;
   error?: string;
 }

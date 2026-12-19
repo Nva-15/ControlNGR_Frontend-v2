@@ -2,6 +2,7 @@ import { Component, OnInit, OnDestroy, inject, computed } from '@angular/core';
 import { Router, RouterLink, RouterOutlet, RouterLinkActive, NavigationEnd, IsActiveMatchOptions } from '@angular/router';
 import { Subscription, filter } from 'rxjs';
 import { AuthService } from '../../services/auth';
+import { RolesCatalogoService } from '../../services/roles-catalogo';
 import { NotificacionesService } from '../../services/notificaciones';
 import { NotificacionResumen } from '../../interfaces/notificacion';
 import { LogoComponent } from '../../components/shared/logo/logo.component';
@@ -40,6 +41,7 @@ export class MainLayoutComponent implements OnInit, OnDestroy {
   auth = inject(AuthService);
   private router = inject(Router);
   private notificacionesService = inject(NotificacionesService);
+  private rolesCatalogo = inject(RolesCatalogoService);
 
   menuMovilAbierto = false;
   menuUsuarioAbierto = false;
@@ -60,6 +62,8 @@ export class MainLayoutComponent implements OnInit, OnDestroy {
   readonly activoParcial: IsActiveMatchOptions = { paths: 'subset', queryParams: 'ignored', matrixParams: 'ignored', fragment: 'ignored' };
 
   ngOnInit() {
+    // Nombres y tipos de los roles (insignias, listas) para todas las pantallas
+    this.rolesCatalogo.cargar().subscribe();
     this.grupos = this.construirMenu();
 
     this.subs.push(this.router.events.pipe(filter(e => e instanceof NavigationEnd)).subscribe(() => {

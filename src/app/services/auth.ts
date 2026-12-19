@@ -3,7 +3,7 @@ import { HttpClient } from '@angular/common/http';
 import { Observable, tap } from 'rxjs';
 import { LoginRequest, AuthResponse, TokenVerifyResponse, EmpleadoSesion, UsuarioSesion } from '../interfaces/auth';
 import { ApiConfigService } from './api-config.service';
-import { JEFATURAS, ROLES, esGerencia, esGestion, rolLabel } from '../utils/roles';
+import { ROLES, TIPO_POR_CODIGO, rolLabel, tipoDe, tipoEsGestion, tipoEsJefatura } from '../utils/roles';
 
 const TOKEN_KEY = 'token';
 const SESION_KEY = 'sesion';
@@ -30,12 +30,45 @@ export class AuthService {
   readonly usuario = computed(() => this.sesion()?.usuario ?? null);
   readonly empleado = computed(() => this.sesion()?.empleado ?? null);
   readonly rol = computed(() => (this.sesion()?.usuario.rol || '').toLowerCase());
+  /**
+   * Tipo de acceso del rol (GERENCIA, JEFATURA, SUPERVISION, PERSONAL o ADMIN). Una sesion guardada
+   * antes de esta version no lo trae: se usa el mapeo de siempre hasta que /verify lo actualice.
+   */
+  readonly tipoAcceso = computed(() => {
+    const u = this.sesion()?.usuario;
+    if (!u) return null;
+    if (u.tipoAcceso) return u.tipoAcceso;
+    const r = (u.rol || '').toLowerCase();
+    return r === ROLES.ADMIN ? 'ADMIN' : TIPO_POR_CODIGO[r] ?? tipoDe(r);
+  });
 
   constructor() {
     const token = localStorage.getItem(TOKEN_KEY);
     if (token && this.isTokenExpired(token)) {
       this.logout();
+    } else if (token && this.sesion()) {
+      // Fuera del constructor: el interceptor tambien inyecta este servicio
+      setTimeout(() => this.refrescarSesion());
     }
+  }
+
+  /** Trae del servidor el tipo de acceso y el nombre del rol vigentes (el admin pudo cambiarlos). */
+  private refrescarSesion() {
+    this.verifyToken().subscribe({
+      next: res => {
+        const actual = this.sesion();
+        if (!res.valid || !actual) return;
+        const usuario = {
+          ...actual.usuario,
+          ...(res.tipoAcceso ? { tipoAcceso: res.tipoAcceso } : {}),
+          ...(res.rolNombre ? { rolNombre: res.rolNombre } : {}),
+        };
+        const sesion = { ...actual, usuario };
+        localStorage.setItem(SESION_KEY, JSON.stringify(sesion));
+        this.sesion.set(sesion);
+      },
+      error: () => { /* el interceptor ya trata 401 */ }
+    });
   }
 
   private leerSesion(): SesionGuardada | null {
@@ -131,23 +164,23 @@ export class AuthService {
     return this.rol() === ROLES.ADMIN;
   }
 
-  /** Director o gerente: ven a toda la empresa. */
+  /** Tipo Gerencia: ven a toda la empresa. */
   isGerencia(): boolean {
-    return esGerencia(this.rol());
+    return this.tipoAcceso() === 'GERENCIA';
   }
 
-  /** Director, gerente, jefe o gestor: su línea abarca varios departamentos. */
+  /** Tipo Jefatura o Gerencia: su línea abarca varios departamentos y administran accesos. */
   isJefatura(): boolean {
-    return (JEFATURAS as string[]).includes(this.rol() || '');
+    return tipoEsJefatura(this.tipoAcceso());
   }
 
-  /** Roles con personal a cargo (gerencia, jefe, supervisor, gestor). */
+  /** Tipo Supervisión, Jefatura o Gerencia: tienen personal a cargo. */
   isGestion(): boolean {
-    return esGestion(this.rol());
+    return tipoEsGestion(this.tipoAcceso());
   }
 
   isSupervisor(): boolean {
-    return this.rol() === ROLES.SUPERVISOR;
+    return this.tipoAcceso() === 'SUPERVISION';
   }
 
   /** Cambiar rol, usuario y contraseña de los empleados. */

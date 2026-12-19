@@ -6,11 +6,10 @@ import { NotificationService } from '../../../services/notification.service';
 import { Departamento } from '../../../interfaces/admin';
 import { ModalComponent } from '../../shared/modal/modal.component';
 import { mensajeError } from '../../../utils/format';
-import { ROLES } from '../../../utils/roles';
+import { esGestion } from '../../../utils/roles';
 import { CATEGORIAS_ICONOS, COLORES_ORGANIGRAMA, colorOrganigrama, iconoOrganigrama, leerHex } from '../../../utils/organigrama';
 import { normalizar } from '../../../utils/filtros';
 
-const LIDERES: string[] = [ROLES.DIRECTOR, ROLES.GERENTE, ROLES.JEFE, ROLES.SUPERVISOR, ROLES.GESTOR];
 
 @Component({
   selector: 'app-admin-departamentos',
@@ -227,7 +226,7 @@ export class AdminDepartamentosComponent implements OnInit {
 
   /** Jefaturas y supervisión del departamento: se nombran al desactivarlo para que no se bloqueen por error. */
   private lideres(id: number): string[] {
-    return this.empleados.filter(e => e.departamentoId === id && LIDERES.includes((e.rol || '').toLowerCase()))
+    return this.empleados.filter(e => e.departamentoId === id && esGestion(e.rol))
       .map(e => `${e.nombre} (${e.rol})`);
   }
 

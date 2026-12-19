@@ -1,7 +1,8 @@
 import { Component, OnInit, OnDestroy, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ModalComponent } from '../shared/modal/modal.component';
-import { PERSONAL, rolLabel } from '../../utils/roles';
+import { rolLabel, rolesPersonal } from '../../utils/roles';
+import { RolesCatalogoService } from '../../services/roles-catalogo';
 import { FormsModule } from '@angular/forms';
 import { Router, ActivatedRoute } from '@angular/router';
 import { AuthService } from '../../services/auth';
@@ -24,6 +25,7 @@ export class EventosComponent implements OnInit, OnDestroy {
   private apiConfig = inject(ApiConfigService);
   private router = inject(Router);
   private route = inject(ActivatedRoute);
+  private catalogo = inject(RolesCatalogoService);
 
   eventos: Evento[] = [];
   isLoading = false;
@@ -73,7 +75,7 @@ export class EventosComponent implements OnInit, OnDestroy {
   // Fecha minima para validacion
   fechaMinima: string = '';
 
-  rolesDisponibles = PERSONAL.map(r => ({ value: r as string, label: rolLabel(r) }));
+  rolesDisponibles = rolesPersonal().map(r => ({ value: r, label: rolLabel(r) }));
 
   tiposEvento = [
     { value: 'ENCUESTA', label: 'Encuesta' },
@@ -83,6 +85,9 @@ export class EventosComponent implements OnInit, OnDestroy {
   ];
 
   ngOnInit() {
+    // Roles del catalogo (incluye los creados desde el panel)
+    this.catalogo.cargar().subscribe(() =>
+      this.rolesDisponibles = rolesPersonal().map(r => ({ value: r, label: rolLabel(r) })));
     // Verificar si viene con modo=gestion o modo=admin en query params
     this.route.queryParams.subscribe(params => {
       if ((params['modo'] === 'gestion' || params['modo'] === 'admin') && this.puedeGestionar()) {
@@ -293,7 +298,7 @@ export class EventosComponent implements OnInit, OnDestroy {
       tipoEvento: 'INFORMATIVO',
       fechaInicio: this.fechaMinima,
       fechaFin: fechaFinStr,
-      rolesVisibles: [...PERSONAL],
+      rolesVisibles: rolesPersonal(),
       permiteComentarios: true,
       requiereRespuesta: true,
       opciones: [],

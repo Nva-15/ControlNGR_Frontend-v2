@@ -1,11 +1,12 @@
 import { Component, OnInit, inject } from '@angular/core';
-import { Observable, forkJoin } from 'rxjs';
+import { Observable, forkJoin, switchMap } from 'rxjs';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { AdminService } from '../../../services/admin';
 import { EmpleadosService } from '../../../services/empleados';
 import { EmpleadoResponse } from '../../../interfaces/empleado';
-import { GESTION, PERSONAL } from '../../../utils/roles';
+import { esGestion } from '../../../utils/roles';
+import { RolesCatalogoService } from '../../../services/roles-catalogo';
 import { NotificationService } from '../../../services/notification.service';
 import { AlcanceEmpleado, PropioRol, ReglaAlcance, ReglaAprobacion, RolAsistencia, TipoUsuario } from '../../../interfaces/admin';
 import { mensajeError } from '../../../utils/format';
@@ -198,6 +199,7 @@ export class AdminRolesComponent implements OnInit {
   private admin = inject(AdminService);
   private notification = inject(NotificationService);
   private empleados = inject(EmpleadosService);
+  private catalogo = inject(RolesCatalogoService);
   roles: TipoUsuario[] = [];
   private rolesAsistencia = new Map<number, RolAsistencia>();
   guardando: number | null = null;
@@ -223,10 +225,12 @@ export class AdminRolesComponent implements OnInit {
     this.cargarReglas();
     this.cargarExcepciones();
     this.cargarPropioRol();
-    forkJoin(PERSONAL.map(rol => this.empleados.pagina({ rol, tamano: 100 }))).subscribe(paginas => {
+    this.catalogo.cargar().pipe(
+      switchMap(roles => forkJoin(roles.map(r => this.empleados.pagina({ rol: r.codigo, tamano: 100 }))))
+    ).subscribe(paginas => {
       this.personal = paginas.flatMap(p => p.contenido).sort((a, b) => a.nombre.localeCompare(b.nombre));
       // Solo los roles de gestión pueden tener excepciones de alcance
-      this.responsables = this.personal.filter(e => (GESTION as readonly string[]).includes(e.rol || ''));
+      this.responsables = this.personal.filter(e => esGestion(e.rol));
     });
   }
 
