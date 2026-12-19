@@ -101,7 +101,8 @@ export class OrganigramaComponent implements OnInit {
     const equipoQueGestiona = (e: EmpleadoResponse): string | null => {
       if (tipo(e) !== 'JEFATURA') return null;
       if (almacen && normalizar(e.cargo).includes('almacen')) return almacen;
-      return deptosEquipo.has(deptoDe(e)) && !deptosDireccion.has(deptoDe(e)) ? deptoDe(e) : null;
+      // Encabeza el equipo de su departamento, salvo el de la dirección (ahí va en la franja Jefatura)
+      return deptosDireccion.has(deptoDe(e)) ? null : deptoDe(e);
     };
 
     const de = (f: (e: EmpleadoResponse) => boolean) => empleados.filter(e => f(e) && !equipoQueGestiona(e));
