@@ -1,14 +1,17 @@
 import { Component, OnInit, inject } from '@angular/core';
-import { forkJoin } from 'rxjs';
+import { Observable, forkJoin } from 'rxjs';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { AdminService } from '../../../services/admin';
 import { EmpleadosService } from '../../../services/empleados';
 import { EmpleadoResponse } from '../../../interfaces/empleado';
-import { GESTION } from '../../../utils/roles';
+import { GESTION, PERSONAL } from '../../../utils/roles';
 import { NotificationService } from '../../../services/notification.service';
-import { AlcanceEmpleado, ReglaAprobacion, RolAsistencia, TipoUsuario } from '../../../interfaces/admin';
+import { AlcanceEmpleado, PropioRol, ReglaAlcance, ReglaAprobacion, RolAsistencia, TipoUsuario } from '../../../interfaces/admin';
 import { mensajeError } from '../../../utils/format';
+
+/** Una fila de "¿Quién está a cargo de quién?": "A cargo" vive en reglas_aprobacion y "Solo ve" en reglas_alcance (VE). */
+interface Relacion { id: number; relacion: 'GESTIONA' | 'VE'; personal: string; con: string; }
 
 @Component({
   selector: 'app-admin-roles',
@@ -72,8 +75,15 @@ import { mensajeError } from '../../../utils/format';
                 @for (t of rolesPersonal; track t.id) { <option [ngValue]="t.id">{{ t.nombre }}</option> }
               </select>
             </div>
+            <div class="min-w-40 flex-1">
+              <label class="label">Relación</label>
+              <select class="select" [(ngModel)]="nuevaRelacion" data-campo="relacion">
+                <option value="GESTIONA">A cargo (aprueba y gestiona)</option>
+                <option value="VE">Solo ve el horario</option>
+              </select>
+            </div>
             <div class="min-w-32 flex-1">
-              <label class="label">A cargo de</label>
+              <label class="label">Con</label>
               <select class="select" [(ngModel)]="nuevaAprobador">
                 <option [ngValue]="null" disabled>Rol…</option>
                 @for (t of rolesPersonal; track t.id) { <option [ngValue]="t.id">{{ t.nombre }}</option> }
@@ -82,16 +92,22 @@ import { mensajeError } from '../../../utils/format';
             <button class="btn-primary" [disabled]="!nuevaSolicitante || !nuevaAprobador" (click)="agregarRegla()"><i class="bi bi-plus-lg"></i></button>
           </div>
           <ul class="divide-y divide-stone-100 rounded-lg border border-stone-200">
-            @for (r of reglas; track r.id) {
-              <li class="flex items-center gap-3 px-4 py-2.5 text-sm">
-                <span class="flex-1"><span class="font-medium">{{ nombre(r.solicitante) }}</span>
+            @for (r of relaciones; track r.relacion + r.id) {
+              <li class="flex items-center gap-3 px-4 py-2.5 text-sm" [attr.data-relacion]="r.relacion + '-' + r.personal + '-' + r.con">
+                <span class="flex-1"><span class="font-medium">{{ nombre(r.personal) }}</span>
                   <i class="bi bi-arrow-right mx-2 text-stone-400"></i>
-                  <span class="font-medium text-vino-700">{{ nombre(r.aprobador) }}</span></span>
-                <button class="btn-icon accion-eliminar" title="Quitar" (click)="quitarRegla(r)"><i class="bi bi-x-lg"></i></button>
+                  <span class="font-medium text-vino-700">{{ nombre(r.con) }}</span></span>
+                @if (r.relacion === 'VE') {
+                  <span class="badge-blue">Solo ve el horario</span>
+                } @else {
+                  <span class="badge-vino">A cargo</span>
+                }
+                <button class="btn-icon accion-eliminar" title="Quitar" (click)="quitarRelacion(r)"><i class="bi bi-x-lg"></i></button>
               </li>
             }
           </ul>
-          <p class="field-help">Cada responsable aprueba las solicitudes de su línea directa y gestiona (edita, ve reportes y saldos) a toda la línea que depende de ella. Nadie gestiona a alguien de su mismo nivel o superior ni aprueba sus propias solicitudes.</p>
+          <p class="field-help">Cada responsable aprueba las solicitudes de su línea directa y gestiona (edita, ve reportes y saldos) a toda la línea que depende de ella. Nadie gestiona a alguien de su mismo nivel o superior ni aprueba sus propias solicitudes.
+            <b>Solo ve el horario</b>: mira los turnos publicados, sin saldos, asistencia ni datos personales. Quien tiene a alguien a cargo ya ve su horario; cada uno ve siempre el suyo.</p>
         </div>
       </section>
 
@@ -104,6 +120,13 @@ import { mensajeError } from '../../../utils/format';
               <select class="select" [(ngModel)]="excepcionEmpleado" data-campo="excepcion-empleado">
                 <option [ngValue]="null" disabled>Empleado…</option>
                 @for (e of responsables; track e.id) { <option [ngValue]="e.id">{{ e.nombre }} ({{ nombre(e.rol || '') }})</option> }
+              </select>
+            </div>
+            <div class="min-w-40 flex-1">
+              <label class="label">Relación</label>
+              <select class="select" [(ngModel)]="excepcionPermiso" data-campo="excepcion-permiso">
+                <option value="GESTIONA">A cargo (aprueba y gestiona)</option>
+                <option value="VE">Solo ve el horario</option>
               </select>
             </div>
             <div class="min-w-28 flex-1">
@@ -127,6 +150,7 @@ import { mensajeError } from '../../../utils/format';
               <li class="flex items-center gap-3 px-4 py-2.5 text-sm" [attr.data-excepcion]="x.empleadoId + '-' + x.rol">
                 <span class="flex-1"><span class="font-medium">{{ x.empleado }}</span>
                   <span class="text-stone-500"> ({{ nombre(x.rolEmpleado) }})</span>
+                  @if (x.permiso === 'VE') { <span class="badge-blue ml-2">Solo ve</span> }
                   <span class="mx-2" [class.text-emerald-700]="x.efecto === 'AGREGA'" [class.text-red-700]="x.efecto === 'QUITA'">{{ x.efecto === 'AGREGA' ? 'Agrega' : 'Quita' }}</span>
                   <span class="font-medium text-vino-700">{{ nombre(x.rol) }}</span></span>
                 <button class="btn-icon accion-eliminar" title="Quitar" (click)="quitarExcepcion(x)"><i class="bi bi-x-lg"></i></button>
@@ -136,6 +160,35 @@ import { mensajeError } from '../../../utils/format';
             }
           </ul>
           <p class="field-help">Ajusta el alcance de una persona sin cambiar su rol.</p>
+        </div>
+      </section>
+
+      <section class="card" data-seccion="propio-rol">
+        <div class="card-header"><h3 class="card-title">Arman el horario de su propio rol</h3></div>
+        <div class="card-body space-y-4">
+          <div class="flex flex-wrap items-end gap-2">
+            <div class="min-w-48 flex-[2]">
+              <label class="label">Persona</label>
+              <select class="select" [(ngModel)]="propioRolEmpleado" data-campo="propio-rol-empleado">
+                <option [ngValue]="null" disabled>Empleado…</option>
+                @for (e of candidatosPropioRol; track e.id) { <option [ngValue]="e.id">{{ e.nombre }} ({{ nombre(e.rol || '') }})</option> }
+              </select>
+            </div>
+            <button class="btn-primary" data-accion="agregar-propio-rol" [disabled]="!propioRolEmpleado" (click)="marcarPropioRol(propioRolEmpleado!, true)">
+              <i class="bi bi-plus-lg"></i> Agregar</button>
+          </div>
+          <ul class="divide-y divide-stone-100 rounded-lg border border-stone-200">
+            @for (p of propioRol; track p.empleadoId) {
+              <li class="flex items-center gap-3 px-4 py-2.5 text-sm" [attr.data-propio-rol]="p.empleadoId">
+                <span class="flex-1"><span class="font-medium">{{ p.nombre }}</span>
+                  <span class="text-stone-500"> arma el horario de {{ nombre(p.rol) }}</span></span>
+                <button class="btn-icon accion-eliminar" title="Quitar" (click)="quitarPropioRol(p)"><i class="bi bi-x-lg"></i></button>
+              </li>
+            } @empty {
+              <li class="px-4 py-2.5 text-sm text-stone-500">Nadie arma el horario de su propio rol.</li>
+            }
+          </ul>
+          <p class="field-help">Puede editar y publicar el horario de todos los de su mismo rol, incluido el suyo. No le permite aprobar solicitudes. Al publicar se avisa a su responsable.</p>
         </div>
       </section>
     </div>
@@ -149,8 +202,15 @@ export class AdminRolesComponent implements OnInit {
   private rolesAsistencia = new Map<number, RolAsistencia>();
   guardando: number | null = null;
   reglas: ReglaAprobacion[] = [];
+  reglasVe: ReglaAlcance[] = [];
+  relaciones: Relacion[] = [];
   nuevaSolicitante: number | null = null;
+  nuevaRelacion: 'GESTIONA' | 'VE' = 'GESTIONA';
   nuevaAprobador: number | null = null;
+  excepcionPermiso: 'GESTIONA' | 'VE' = 'GESTIONA';
+  propioRol: PropioRol[] = [];
+  personal: EmpleadoResponse[] = [];
+  propioRolEmpleado: number | null = null;
   excepciones: AlcanceEmpleado[] = [];
   responsables: EmpleadoResponse[] = [];
   excepcionEmpleado: number | null = null;
@@ -162,15 +222,42 @@ export class AdminRolesComponent implements OnInit {
     this.cargarAsistencia();
     this.cargarReglas();
     this.cargarExcepciones();
-    // Solo los roles de gestión pueden tener excepciones de alcance
-    forkJoin(GESTION.map(rol => this.empleados.pagina({ rol, tamano: 100 }))).subscribe(paginas =>
-      this.responsables = paginas.flatMap(p => p.contenido).sort((a, b) => a.nombre.localeCompare(b.nombre)));
+    this.cargarPropioRol();
+    forkJoin(PERSONAL.map(rol => this.empleados.pagina({ rol, tamano: 100 }))).subscribe(paginas => {
+      this.personal = paginas.flatMap(p => p.contenido).sort((a, b) => a.nombre.localeCompare(b.nombre));
+      // Solo los roles de gestión pueden tener excepciones de alcance
+      this.responsables = this.personal.filter(e => (GESTION as readonly string[]).includes(e.rol || ''));
+    });
+  }
+
+  get candidatosPropioRol() {
+    return this.personal.filter(e => !this.propioRol.some(p => p.empleadoId === e.id));
+  }
+
+  cargarPropioRol() { this.admin.propioRol().subscribe(r => this.propioRol = r); }
+
+  marcarPropioRol(empleadoId: number, valor: boolean) {
+    this.admin.marcarPropioRol(empleadoId, valor).subscribe({
+      next: r => {
+        this.propioRol = r; this.propioRolEmpleado = null;
+        this.notification.success(valor ? 'Ahora arma el horario de su propio rol.' : 'Ya no arma el horario de su propio rol.');
+      },
+      error: e => this.notification.error(mensajeError(e))
+    });
+  }
+
+  async quitarPropioRol(p: PropioRol) {
+    const ok = await this.notification.confirm({
+      title: 'Quitar', message: `${p.nombre} dejará de armar el horario de ${this.nombre(p.rol)}.`,
+      confirmText: 'Quitar', type: 'danger'
+    });
+    if (ok) this.marcarPropioRol(p.empleadoId, false);
   }
 
   cargarExcepciones() { this.admin.alcanceEmpleados().subscribe(r => this.excepciones = r); }
 
   agregarExcepcion() {
-    this.admin.crearAlcanceEmpleado(this.excepcionEmpleado!, this.excepcionRol!, this.excepcionEfecto).subscribe({
+    this.admin.crearAlcanceEmpleado(this.excepcionEmpleado!, this.excepcionRol!, this.excepcionPermiso, this.excepcionEfecto).subscribe({
       next: r => { this.excepciones = r; this.excepcionEmpleado = this.excepcionRol = null; this.notification.success('Excepción agregada.'); },
       error: e => this.notification.error(mensajeError(e))
     });
@@ -193,7 +280,14 @@ export class AdminRolesComponent implements OnInit {
   nombre(codigo: string) { return this.roles.find(r => r.codigo === codigo)?.nombre || codigo; }
 
   cargarReglas() {
-    this.admin.reglas().subscribe(r => this.reglas = r.sort((a, b) => a.solicitante.localeCompare(b.solicitante)));
+    forkJoin([this.admin.reglas(), this.admin.reglasAlcance('VE')]).subscribe(([aCargo, ve]) => {
+      this.reglas = aCargo;
+      this.reglasVe = ve;
+      this.relaciones = [
+        ...aCargo.map(r => ({ id: r.id, relacion: 'GESTIONA' as const, personal: r.solicitante, con: r.aprobador })),
+        ...ve.map(r => ({ id: r.id, relacion: 'VE' as const, personal: r.aCargo, con: r.responsable }))
+      ].sort((a, b) => this.nombre(a.personal).localeCompare(this.nombre(b.personal)) || a.relacion.localeCompare(b.relacion));
+    });
   }
 
   private cargarAsistencia() {
@@ -225,19 +319,24 @@ export class AdminRolesComponent implements OnInit {
   }
 
   agregarRegla() {
-    this.admin.crearRegla(this.nuevaSolicitante!, this.nuevaAprobador!).subscribe({
+    // "Personal de" es quien queda a cargo o es visto; "Con" es quien aprueba y gestiona, o solo ve el horario
+    const alta: Observable<unknown> = this.nuevaRelacion === 'VE'
+      ? this.admin.crearReglaAlcance(this.nuevaAprobador!, this.nuevaSolicitante!, 'VE')
+      : this.admin.crearRegla(this.nuevaSolicitante!, this.nuevaAprobador!);
+    alta.subscribe({
       next: () => { this.notification.success('Regla agregada.'); this.nuevaSolicitante = this.nuevaAprobador = null; this.cargarReglas(); },
       error: e => this.notification.error(mensajeError(e))
     });
   }
 
-  async quitarRegla(r: ReglaAprobacion) {
-    const ok = await this.notification.confirm({
-      title: 'Quitar regla', message: `${this.nombre(r.solicitante)} dejará de estar a cargo de ${this.nombre(r.aprobador)} (ni aprobará sus solicitudes ni gestionará a su línea).`,
-      confirmText: 'Quitar', type: 'danger'
-    });
+  async quitarRelacion(r: Relacion) {
+    const message = r.relacion === 'VE'
+      ? `${this.nombre(r.con)} dejará de ver el horario de ${this.nombre(r.personal)}.`
+      : `${this.nombre(r.personal)} dejará de estar a cargo de ${this.nombre(r.con)} (ni aprobará sus solicitudes ni gestionará a su línea).`;
+    const ok = await this.notification.confirm({ title: 'Quitar regla', message, confirmText: 'Quitar', type: 'danger' });
     if (!ok) return;
-    this.admin.eliminarRegla(r.id).subscribe({
+    const baja: Observable<unknown> = r.relacion === 'VE' ? this.admin.eliminarReglaAlcance(r.id) : this.admin.eliminarRegla(r.id);
+    baja.subscribe({
       next: () => { this.notification.success('Regla eliminada.'); this.cargarReglas(); },
       error: e => this.notification.error(mensajeError(e))
     });

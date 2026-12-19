@@ -81,6 +81,21 @@ export interface AlcanceEmpleado {
   efecto: 'AGREGA' | 'QUITA';
 }
 
+export interface ReglaAlcance {
+  id: number;
+  responsableId: number;
+  responsable: string;
+  aCargoId: number;
+  aCargo: string;
+  permiso: 'GESTIONA' | 'VE';
+}
+
+export interface PropioRol {
+  empleadoId: number;
+  nombre: string;
+  rol: string;
+}
+
 export interface ReglaAprobacion {
   id: number;
   solicitanteId: number;

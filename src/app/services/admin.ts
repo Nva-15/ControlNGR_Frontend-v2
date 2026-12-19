@@ -5,7 +5,7 @@ import { HttpClient, HttpEvent, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { ApiConfigService } from './api-config.service';
 import {
-  AprobacionAutomatica, Pagina, CopiaFeriados, Departamento, EstadoRespaldos, ProgramacionRespaldo, Respaldo, Feriado, Parametro, RolAsistencia, ReglaAprobacion, AlcanceEmpleado, SaldoEmpleado, SegmentoRed, TipoUsuario, UsuarioAdmin, Puesto } from '../interfaces/admin';
+  AprobacionAutomatica, Pagina, CopiaFeriados, Departamento, EstadoRespaldos, ProgramacionRespaldo, Respaldo, Feriado, Parametro, RolAsistencia, ReglaAprobacion, ReglaAlcance, PropioRol, AlcanceEmpleado, SaldoEmpleado, SegmentoRed, TipoUsuario, UsuarioAdmin, Puesto } from '../interfaces/admin';
 import { MotivoLicencia, TipoSolicitud } from '../interfaces/solicitud';
 import { ModoEquipo, ModoMarcacion } from '../interfaces/facial';
 import { parametros } from '../utils/filtros';
@@ -116,10 +116,25 @@ export class AdminService {
 
   // Alcance de responsabilidad: excepciones por persona
   alcanceEmpleados(): Observable<AlcanceEmpleado[]> { return this.http.get<AlcanceEmpleado[]>(`${this.url}/alcance-empleados`); }
-  crearAlcanceEmpleado(empleadoId: number, tipoUsuarioId: number, efecto: 'AGREGA' | 'QUITA'): Observable<AlcanceEmpleado[]> {
-    return this.http.post<AlcanceEmpleado[]>(`${this.url}/alcance-empleados`, { empleadoId, tipoUsuarioId, permiso: 'GESTIONA', efecto });
+  crearAlcanceEmpleado(empleadoId: number, tipoUsuarioId: number, permiso: 'GESTIONA' | 'VE', efecto: 'AGREGA' | 'QUITA'): Observable<AlcanceEmpleado[]> {
+    return this.http.post<AlcanceEmpleado[]>(`${this.url}/alcance-empleados`, { empleadoId, tipoUsuarioId, permiso, efecto });
   }
   eliminarAlcanceEmpleado(id: number): Observable<any> { return this.http.delete(`${this.url}/alcance-empleados/${id}`); }
+
+  // "Solo ve el horario": reglas por rol (permiso VE)
+  reglasAlcance(permiso: 'GESTIONA' | 'VE' = 'VE'): Observable<ReglaAlcance[]> {
+    return this.http.get<ReglaAlcance[]>(`${this.url}/reglas-alcance`, { params: { permiso } });
+  }
+  crearReglaAlcance(responsableId: number, aCargoId: number, permiso: 'GESTIONA' | 'VE' = 'VE'): Observable<ReglaAlcance[]> {
+    return this.http.post<ReglaAlcance[]>(`${this.url}/reglas-alcance`, { responsableId, aCargoId, permiso });
+  }
+  eliminarReglaAlcance(id: number): Observable<any> { return this.http.delete(`${this.url}/reglas-alcance/${id}`); }
+
+  // Arman el horario de su propio rol
+  propioRol(): Observable<PropioRol[]> { return this.http.get<PropioRol[]>(`${this.url}/propio-rol`); }
+  marcarPropioRol(empleadoId: number, valor: boolean): Observable<PropioRol[]> {
+    return this.http.put<PropioRol[]>(`${this.url}/propio-rol/${empleadoId}`, { valor });
+  }
 
   // Catalogos de solicitudes
   tiposSolicitud(): Observable<TipoSolicitud[]> { return this.http.get<TipoSolicitud[]>(`${this.url}/tipos-solicitud`); }
