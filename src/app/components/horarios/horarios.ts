@@ -330,12 +330,12 @@ export class HorariosComponent implements OnInit, OnDestroy {
 
   /**
    * Al abrir Horarios, cada colaborador ve primero a su área (Soporte, HD, NOC...) para no cargar
-   * a todo el personal. La gerencia y el admin empiezan viendo todo. "Limpiar" muestra a todos.
+   * a todo el personal. Las jefaturas y el admin empiezan viendo todo. "Limpiar" muestra a todos.
    */
   private aplicarFiltroInicial() {
     if (this.filtroInicialAplicado || !this.semanaSeleccionada) return;
     this.filtroInicialAplicado = true;
-    if (this.authService.isAdmin() || this.authService.isGerencia()) return;
+    if (this.authService.isAdmin() || this.authService.isJefatura()) return;
     const area = this.authService.empleado()?.departamentoNombre;
     if (area && this.departamentos.includes(area)) this.filtroDepartamento = area;
   }

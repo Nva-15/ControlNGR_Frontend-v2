@@ -136,7 +136,12 @@ export class AuthService {
     return esGerencia(this.rol());
   }
 
-  /** Roles con personal a cargo (gerencia, supervisor, gestor). */
+  /** Director, gerente, jefe o gestor: su línea abarca varios departamentos. */
+  isJefatura(): boolean {
+    return (JEFATURAS as string[]).includes(this.rol() || '');
+  }
+
+  /** Roles con personal a cargo (gerencia, jefe, supervisor, gestor). */
   isGestion(): boolean {
     return esGestion(this.rol());
   }
@@ -147,7 +152,7 @@ export class AuthService {
 
   /** Cambiar rol, usuario y contraseña de los empleados. */
   puedeGestionarAcceso(): boolean {
-    return this.isAdmin() || (JEFATURAS as string[]).includes(this.rol() || '');
+    return this.isAdmin() || this.isJefatura();
   }
 
   /** Registrar empleados nuevos: quien tiene personal a cargo (el servidor limita los puestos a su línea). */

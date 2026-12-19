@@ -91,9 +91,10 @@ export class EmpleadosComponent implements OnInit {
 
   ngOnInit() {
     this.alcance.mio().subscribe({ next: r => this.gestiona.set(r.gestiona), error: () => this.gestiona.set([]) });
-    // Las jefaturas y supervisores empiezan viendo su departamento; el admin y la gerencia, a todos
+    // Los supervisores empiezan viendo su departamento; el admin y las jefaturas (cuya línea abarca
+    // varios departamentos), a todos
     const depto = this.auth.empleado()?.departamentoId;
-    if (depto && !this.auth.isAdmin() && !this.auth.isGerencia()) this.filtroDepartamento = depto;
+    if (depto && !this.auth.isAdmin() && !this.auth.isJefatura()) this.filtroDepartamento = depto;
     this.cargar();
     this.empService.departamentos(true).subscribe(d => this.departamentos = d);
     this.empService.roles().subscribe(r => this.roles = r);
