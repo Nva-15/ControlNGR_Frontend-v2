@@ -99,8 +99,8 @@ interface Ficha {
                     @for (c of f.funciones; track c) { <span class="rounded-full bg-sky-700 px-1.5 text-[10px] font-bold text-white">{{ c }}</span> }
                   </span>
                 } @else if (f.tipo === 'descanso') {
-                  <span class="text-sm font-bold text-stone-700"><i class="bi bi-moon-stars"></i> Descanso</span>
-                  <span class="text-[11px] text-stone-500">{{ config.maxDescansos }} por semana, obligatorio</span>
+                  <span class="text-sm font-bold text-indigo-800"><i class="bi bi-moon-stars"></i> Descanso</span>
+                  <span class="text-[11px] text-indigo-700">{{ config.maxDescansos }} por semana, obligatorio</span>
                 } @else {
                   <span class="text-sm font-bold text-teal-800"><i class="bi bi-calendar-heart"></i> Feriado</span>
                   <span class="text-[11px] text-teal-700">no cuenta como descanso</span>
@@ -138,7 +138,7 @@ interface Ficha {
                       @for (c of f.funciones; track c) { <span class="rounded-full bg-sky-700 px-1.5 text-[10px] font-bold text-white">{{ c }}</span> }
                     </span>
                   } @else if (f.estado === 'descanso') {
-                    <span class="block break-words text-xs font-semibold sm:text-sm text-stone-600"><i class="bi bi-moon-stars"></i> Descanso</span>
+                    <span class="block break-words text-xs font-semibold sm:text-sm text-indigo-800"><i class="bi bi-moon-stars"></i> Descanso</span>
                   } @else if (f.estado === 'feriado') {
                     <span class="block break-words text-xs font-semibold sm:text-sm text-teal-800"><i class="bi bi-calendar-heart"></i> Feriado</span>
                   } @else {
@@ -389,7 +389,7 @@ export class EditorTurnoComponent implements OnChanges {
   claseFicha(f: Ficha): string {
     const sel = this.esSeleccionada(f);
     const anillo = sel ? ' border-vino-700 ring-3 ring-vino-200' : '';
-    if (f.tipo === 'descanso') return 'bg-stone-100 hover:bg-stone-200' + (sel ? anillo : ' border-stone-200');
+    if (f.tipo === 'descanso') return 'bg-indigo-50 hover:bg-indigo-100' + (sel ? anillo : ' border-indigo-200');
     if (f.tipo === 'feriado') return 'bg-teal-50 hover:bg-teal-100' + (sel ? anillo : ' border-teal-200');
     return sel ? 'bg-vino-50' + anillo : 'border-stone-200 bg-superficie hover:bg-stone-50';
   }
@@ -399,7 +399,7 @@ export class EditorTurnoComponent implements OnChanges {
     const coincide = !!this.seleccionada && f.estado !== 'otro'
       && this.claveFicha(this.seleccionada) === this.claveFicha(this.fichaDeFila(f));
     const borde = coincide ? 'border-vino-600 ring-3 ring-vino-100' : '';
-    if (f.estado === 'descanso') return `cursor-pointer bg-stone-100 ${borde || 'border-stone-200 hover:border-stone-400'}`;
+    if (f.estado === 'descanso') return `cursor-pointer bg-indigo-50 ${borde || 'border-indigo-200 hover:border-indigo-400'}`;
     if (f.estado === 'feriado') return `cursor-pointer bg-teal-50 ${borde || 'border-teal-200 hover:border-teal-400'}`;
     if (f.estado === 'otro') return 'cursor-pointer border-oro-200 bg-oro-50 hover:border-oro-400';
     return `cursor-pointer bg-superficie ${borde || 'border-stone-200 hover:border-stone-400'}`;

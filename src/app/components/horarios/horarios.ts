@@ -109,7 +109,7 @@ export class HorariosComponent implements OnInit, OnDestroy {
 
   tiposDia = [
     { value: 'normal', label: 'Laboral', clase: 'bg-superficie text-stone-700', icon: 'bi-briefcase' },
-    { value: 'descanso', label: 'Descanso', clase: 'bg-stone-200 text-stone-700', icon: 'bi-moon-stars' },
+    { value: 'descanso', label: 'Descanso', clase: 'bg-indigo-100 text-indigo-800', icon: 'bi-moon-stars' },
     { value: 'descanso_feriado', label: 'Descanso feriado', clase: 'bg-teal-100 text-teal-800', icon: 'bi-calendar-heart' },
     { value: 'compensado', label: 'Compensado', clase: 'bg-sky-100 text-sky-800', icon: 'bi-calendar-check' },
     { value: 'vacaciones', label: 'Vacaciones', clase: 'bg-oro-100 text-oro-800', icon: 'bi-sun' },

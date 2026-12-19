@@ -412,7 +412,19 @@
   --color-violet-800: #c4b5fd;
 
   --color-teal-50: color-mix(in oklab, var(--color-teal-500) 14%, #1b1917);
+  --color-teal-100: color-mix(in oklab, var(--color-teal-500) 24%, #1b1917);
+  --color-teal-200: color-mix(in oklab, var(--color-teal-500) 38%, #1b1917);
+  --color-teal-400: #2dd4bf;
   --color-teal-700: #2dd4bf;
+  --color-teal-800: #5eead4;
+
+  /* Día de descanso */
+  --color-indigo-50: color-mix(in oklab, var(--color-indigo-500) 16%, #1b1917);
+  --color-indigo-100: color-mix(in oklab, var(--color-indigo-500) 28%, #1b1917);
+  --color-indigo-200: color-mix(in oklab, var(--color-indigo-500) 42%, #1b1917);
+  --color-indigo-400: #818cf8;
+  --color-indigo-700: #a5b4fc;
+  --color-indigo-800: #c7d2fe;
 }
 
 /* Zonas que ya son oscuras en ambos modos (barra lateral, cámara): grises originales */
