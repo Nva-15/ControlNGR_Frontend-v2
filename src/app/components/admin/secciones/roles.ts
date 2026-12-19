@@ -5,9 +5,9 @@ import { RouterLink } from '@angular/router';
 import { AdminService } from '../../../services/admin';
 import { EmpleadosService } from '../../../services/empleados';
 import { EmpleadoResponse } from '../../../interfaces/empleado';
-import { esGestion, GESTION } from '../../../utils/roles';
+import { GESTION } from '../../../utils/roles';
 import { NotificationService } from '../../../services/notification.service';
-import { AlcanceEmpleado, ReglaAlcance, ReglaAprobacion, RolAsistencia, TipoUsuario } from '../../../interfaces/admin';
+import { AlcanceEmpleado, ReglaAprobacion, RolAsistencia, TipoUsuario } from '../../../interfaces/admin';
 import { mensajeError } from '../../../utils/format';
 
 @Component({
@@ -62,18 +62,18 @@ import { mensajeError } from '../../../utils/format';
       </section>
 
       <section class="card">
-        <div class="card-header"><h3 class="card-title">¿Quién aprueba a quién?</h3></div>
+        <div class="card-header"><h3 class="card-title">¿Quién está a cargo de quién?</h3></div>
         <div class="card-body space-y-4">
           <div class="flex flex-wrap items-end gap-2">
             <div class="min-w-32 flex-1">
-              <label class="label">Solicitudes de</label>
+              <label class="label">Personal de</label>
               <select class="select" [(ngModel)]="nuevaSolicitante">
                 <option [ngValue]="null" disabled>Rol…</option>
                 @for (t of rolesPersonal; track t.id) { <option [ngValue]="t.id">{{ t.nombre }}</option> }
               </select>
             </div>
             <div class="min-w-32 flex-1">
-              <label class="label">Las aprueba</label>
+              <label class="label">A cargo de</label>
               <select class="select" [(ngModel)]="nuevaAprobador">
                 <option [ngValue]="null" disabled>Rol…</option>
                 @for (t of rolesPersonal; track t.id) { <option [ngValue]="t.id">{{ t.nombre }}</option> }
@@ -91,48 +91,7 @@ import { mensajeError } from '../../../utils/format';
               </li>
             }
           </ul>
-          <p class="field-help">Un rol puede tener varios aprobadores. Nadie puede aprobar sus propias solicitudes.</p>
-        </div>
-      </section>
-
-      <section class="card" data-seccion="alcance">
-        <div class="card-header"><h3 class="card-title">¿Quién gestiona a quién?</h3></div>
-        <div class="card-body space-y-4">
-          <div class="flex flex-wrap items-end gap-2">
-            <div class="min-w-32 flex-1">
-              <label class="label">Responsable</label>
-              <select class="select" [(ngModel)]="alcanceResponsable" data-campo="alcance-responsable">
-                <option [ngValue]="null" disabled>Rol…</option>
-                @for (t of rolesGestion; track t.id) { <option [ngValue]="t.id">{{ t.nombre }}</option> }
-              </select>
-            </div>
-            <div class="min-w-32 flex-1">
-              <label class="label">Tiene a cargo</label>
-              <select class="select" [(ngModel)]="alcanceACargo" data-campo="alcance-a-cargo">
-                <option [ngValue]="null" disabled>Rol…</option>
-                @for (t of rolesPersonal; track t.id) { <option [ngValue]="t.id">{{ t.nombre }}</option> }
-              </select>
-            </div>
-            <button class="btn-primary" data-accion="agregar-alcance" [disabled]="!alcanceResponsable || !alcanceACargo" (click)="agregarAlcance()"><i class="bi bi-plus-lg"></i></button>
-          </div>
-          <ul class="divide-y divide-stone-100 rounded-lg border border-stone-200">
-            @for (g of alcancePorResponsable; track g.responsable) {
-              <li class="px-4 py-2.5 text-sm" [attr.data-responsable]="g.responsable">
-                <p class="mb-1.5 font-medium">{{ nombre(g.responsable) }}</p>
-                <div class="flex flex-wrap gap-1.5">
-                  @for (r of g.reglas; track r.id) {
-                    <span class="inline-flex items-center gap-1 rounded-full bg-vino-50 px-2.5 py-0.5 text-xs text-vino-700" [attr.data-a-cargo]="r.aCargo">
-                      {{ nombre(r.aCargo) }}
-                      <button class="text-stone-400 hover:text-red-600" title="Quitar" (click)="quitarAlcance(r)"><i class="bi bi-x"></i></button>
-                    </span>
-                  }
-                </div>
-              </li>
-            } @empty {
-              <li class="px-4 py-2.5 text-sm text-stone-500">Ningún rol tiene personal a cargo.</li>
-            }
-          </ul>
-          <p class="field-help">Define a quién puede editar, ver en reportes y administrar cada rol. Nadie gestiona a su propio rol ni a un rango superior.</p>
+          <p class="field-help">Cada responsable aprueba las solicitudes de su línea directa y gestiona (edita, ve reportes y saldos) a toda la línea que depende de ella. Nadie gestiona a alguien de su mismo nivel o superior ni aprueba sus propias solicitudes.</p>
         </div>
       </section>
 
@@ -192,9 +151,6 @@ export class AdminRolesComponent implements OnInit {
   reglas: ReglaAprobacion[] = [];
   nuevaSolicitante: number | null = null;
   nuevaAprobador: number | null = null;
-  reglasAlcance: ReglaAlcance[] = [];
-  alcanceResponsable: number | null = null;
-  alcanceACargo: number | null = null;
   excepciones: AlcanceEmpleado[] = [];
   responsables: EmpleadoResponse[] = [];
   excepcionEmpleado: number | null = null;
@@ -205,47 +161,13 @@ export class AdminRolesComponent implements OnInit {
     this.admin.tiposUsuario().subscribe(r => this.roles = r);
     this.cargarAsistencia();
     this.cargarReglas();
-    this.cargarAlcance();
     this.cargarExcepciones();
     // Solo los roles de gestión pueden tener excepciones de alcance
     forkJoin(GESTION.map(rol => this.empleados.pagina({ rol, tamano: 100 }))).subscribe(paginas =>
       this.responsables = paginas.flatMap(p => p.contenido).sort((a, b) => a.nombre.localeCompare(b.nombre)));
   }
 
-  get rolesGestion() { return this.rolesPersonal.filter(r => esGestion(r.codigo)); }
-
-  /** Reglas agrupadas por rol responsable, en el orden en que llegan (jerarquía). */
-  get alcancePorResponsable() {
-    const grupos: { responsable: string; reglas: ReglaAlcance[] }[] = [];
-    for (const r of this.reglasAlcance) {
-      const g = grupos.find(x => x.responsable === r.responsable);
-      if (g) g.reglas.push(r); else grupos.push({ responsable: r.responsable, reglas: [r] });
-    }
-    return grupos;
-  }
-
-  cargarAlcance() { this.admin.reglasAlcance('GESTIONA').subscribe(r => this.reglasAlcance = r); }
-
   cargarExcepciones() { this.admin.alcanceEmpleados().subscribe(r => this.excepciones = r); }
-
-  agregarAlcance() {
-    this.admin.crearReglaAlcance(this.alcanceResponsable!, this.alcanceACargo!).subscribe({
-      next: r => { this.reglasAlcance = r; this.alcanceResponsable = this.alcanceACargo = null; this.notification.success('Regla agregada.'); },
-      error: e => this.notification.error(mensajeError(e))
-    });
-  }
-
-  async quitarAlcance(r: ReglaAlcance) {
-    const ok = await this.notification.confirm({
-      title: 'Quitar regla', message: `${this.nombre(r.responsable)} dejará de gestionar a ${this.nombre(r.aCargo)}.`,
-      confirmText: 'Quitar', type: 'danger'
-    });
-    if (!ok) return;
-    this.admin.eliminarReglaAlcance(r.id).subscribe({
-      next: () => { this.notification.success('Regla eliminada.'); this.cargarAlcance(); },
-      error: e => this.notification.error(mensajeError(e))
-    });
-  }
 
   agregarExcepcion() {
     this.admin.crearAlcanceEmpleado(this.excepcionEmpleado!, this.excepcionRol!, this.excepcionEfecto).subscribe({
@@ -311,7 +233,7 @@ export class AdminRolesComponent implements OnInit {
 
   async quitarRegla(r: ReglaAprobacion) {
     const ok = await this.notification.confirm({
-      title: 'Quitar regla', message: `${this.nombre(r.aprobador)} dejará de aprobar solicitudes de ${this.nombre(r.solicitante)}.`,
+      title: 'Quitar regla', message: `${this.nombre(r.solicitante)} dejará de estar a cargo de ${this.nombre(r.aprobador)} (ni aprobará sus solicitudes ni gestionará a su línea).`,
       confirmText: 'Quitar', type: 'danger'
     });
     if (!ok) return;

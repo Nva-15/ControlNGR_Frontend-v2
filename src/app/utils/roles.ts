@@ -13,12 +13,14 @@ export const ROLES = {
   ASISTENTE: 'asistente',
 } as const;
 
-/** Alta direccion (reemplaza al antiguo rol "admin" en la gestion diaria). */
-export const GERENCIA = [ROLES.DIRECTOR, ROLES.GERENTE, ROLES.JEFE];
+/** Alta direccion: ve a toda la empresa. */
+export const GERENCIA = [ROLES.DIRECTOR, ROLES.GERENTE];
+/** Administran accesos (usuario y contraseña), siempre dentro de su linea. */
+export const JEFATURAS = [ROLES.DIRECTOR, ROLES.GERENTE, ROLES.JEFE, ROLES.GESTOR];
 /** Personal a cargo de los supervisores. */
 export const OPERATIVOS = [ROLES.TECNICO, ROLES.HD, ROLES.NOC, ROLES.BO];
 /** Roles con personal a cargo: gestionan horarios, eventos y empleados. */
-export const GESTION = [...GERENCIA, ROLES.SUPERVISOR, ROLES.GESTOR];
+export const GESTION = [...GERENCIA, ROLES.JEFE, ROLES.SUPERVISOR, ROLES.GESTOR];
 /** Todo el personal (todos menos admin). */
 export const PERSONAL = [...GESTION, ...OPERATIVOS, ROLES.ASISTENTE];
 
@@ -49,30 +51,11 @@ export function esGestion(rol?: string | null): boolean {
   return !!rol && (GESTION as string[]).includes(rol.toLowerCase());
 }
 
-/** Rango dentro de gerencia: director 3, gerente 2, jefe 1, el resto 0 (igual que el backend). */
-export function rango(rol?: string | null): number {
-  switch ((rol || '').toLowerCase()) {
-    case ROLES.DIRECTOR: return 3;
-    case ROLES.GERENTE: return 2;
-    case ROLES.JEFE: return 1;
-    default: return 0;
-  }
-}
-
-/** Mismo criterio que el backend (Roles.puedeAsignarRol). */
-export function puedeAsignarRol(rolEditor?: string | null, rolNuevo?: string | null): boolean {
-  const editor = (rolEditor || '').toLowerCase();
-  if (editor === ROLES.ADMIN) return true;
-  if (esGerencia(editor)) return rango(rolNuevo) < rango(editor);
-  // El supervisor registra personal operativo a su cargo
-  return editor === ROLES.SUPERVISOR && (OPERATIVOS as string[]).includes((rolNuevo || '').toLowerCase());
-}
-
 /** Clase de insignia por rol. */
 export function rolBadge(rol?: string | null): string {
   const r = (rol || '').toLowerCase();
   if (r === ROLES.ADMIN) return 'badge-gray';
-  if (esGerencia(r)) return 'badge-vino';
+  if (esGerencia(r) || r === ROLES.JEFE) return 'badge-vino';
   if (r === ROLES.SUPERVISOR || r === ROLES.GESTOR) return 'badge-oro';
   return 'badge-blue';
 }

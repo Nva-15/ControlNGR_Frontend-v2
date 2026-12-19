@@ -106,14 +106,14 @@ export class EmpleadosComponent implements OnInit {
     return this.auth.puedeCrearEmpleados();
   }
 
-  /** Cambiar rol, usuario y contraseña (administrador y gerencia). */
+  /** Cambiar usuario y contraseña (administrador y jefaturas, dentro de su línea). */
   get gestionaAcceso(): boolean {
     return this.auth.puedeGestionarAcceso();
   }
 
   /** Cambiar el rol: administrador y gerencia; el supervisor, entre técnico, HD, NOC y BO. */
   get puedeCambiarRol(): boolean {
-    return this.gestionaAcceso || this.auth.isSupervisor();
+    return this.puedeCrear;
   }
 
 

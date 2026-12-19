@@ -3,7 +3,7 @@ import { HttpClient } from '@angular/common/http';
 import { Observable, tap } from 'rxjs';
 import { LoginRequest, AuthResponse, TokenVerifyResponse, EmpleadoSesion, UsuarioSesion } from '../interfaces/auth';
 import { ApiConfigService } from './api-config.service';
-import { ROLES, esGerencia, esGestion, rolLabel } from '../utils/roles';
+import { JEFATURAS, ROLES, esGerencia, esGestion, rolLabel } from '../utils/roles';
 
 const TOKEN_KEY = 'token';
 const SESION_KEY = 'sesion';
@@ -131,7 +131,7 @@ export class AuthService {
     return this.rol() === ROLES.ADMIN;
   }
 
-  /** Director, gerente o jefe. */
+  /** Director o gerente: ven a toda la empresa. */
   isGerencia(): boolean {
     return esGerencia(this.rol());
   }
@@ -147,12 +147,12 @@ export class AuthService {
 
   /** Cambiar rol, usuario y contraseña de los empleados. */
   puedeGestionarAcceso(): boolean {
-    return this.isAdmin() || this.isGerencia();
+    return this.isAdmin() || (JEFATURAS as string[]).includes(this.rol() || '');
   }
 
-  /** Registrar empleados nuevos (el supervisor solo personal operativo). */
+  /** Registrar empleados nuevos: quien tiene personal a cargo (el servidor limita los puestos a su línea). */
   puedeCrearEmpleados(): boolean {
-    return this.puedeGestionarAcceso() || this.isSupervisor();
+    return this.isAdmin() || this.isGestion();
   }
 
   puedeGestionarEmpleados(): boolean {
