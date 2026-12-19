@@ -178,7 +178,7 @@ export class EmpleadosComponent implements OnInit {
       // El departamento solo filtra los puestos: el empleado toma el de su puesto
       departamentoId: [null as number | null],
       puestoId: [null as number | null, Validators.required],
-      email: ['', [Validators.email, Validators.maxLength(100)]],
+      email: ['', [Validators.pattern(/^\s*[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}\s*$/), Validators.maxLength(100)]],
       cumpleanos: [''],
       ingreso: [hoy, Validators.required],
       username: [''],
@@ -339,7 +339,7 @@ export class EmpleadosComponent implements OnInit {
       return campo === 'ingreso' ? 'Indique la fecha de ingreso (define sus vacaciones y su asistencia)'
         : `Indique ${campo === 'puestoId' ? 'el puesto' : campo === 'nombre' ? 'el nombre' : 'este dato'}`;
     }
-    if (e['email']) return 'Correo no válido (ejemplo: usuario@ngr.com.pe)';
+    if (e['email'] || (e['pattern'] && campo === 'email')) return 'Correo no válido (ejemplo: usuario@ngr.com.pe)';
     if (e['minlength']) return `Mínimo ${e['minlength'].requiredLength} caracteres`;
     if (e['maxlength']) return `Máximo ${e['maxlength'].requiredLength} caracteres`;
     if (e['pattern'] && campo === 'dni') return this.form.get('tipoDoc')!.value === 'CE' ? 'Entre 8 y 11 dígitos' : '8 dígitos';

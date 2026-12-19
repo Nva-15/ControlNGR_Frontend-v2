@@ -461,10 +461,11 @@ export class HorariosComponent implements OnInit, OnDestroy {
   onFechaInicioChange() {
     const fechaInicio = this.semanaForm.get('fechaInicio')?.value;
     if (fechaInicio) {
-      const inicio = new Date(fechaInicio + 'T00:00:00');
+      // La semana va de lunes a domingo: cualquier fecha elegida se lleva al lunes de su semana
+      const inicio = this.getLunesDeSemana(new Date(fechaInicio + 'T00:00:00'));
       const fin = new Date(inicio);
       fin.setDate(inicio.getDate() + 6);
-      this.semanaForm.patchValue({ fechaFin: this.formatDate(fin) });
+      this.semanaForm.patchValue({ fechaInicio: this.formatDate(inicio), fechaFin: this.formatDate(fin) });
     }
   }
 

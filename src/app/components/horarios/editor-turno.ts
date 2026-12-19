@@ -5,7 +5,7 @@ import { DiaTurnoPayload, HorariosService, TurnoSemanaPayload } from '../../serv
 import { FuncionTurno, TurnoCatalogo } from '../../interfaces/horario';
 import { hoyIso, mensajeError } from '../../utils/format';
 import {
-  CONFIG_TURNOS_DEFECTO, ConfigTurnos, duracionMinutos, entradaSugerida, formatoHoras, refrigerioSugerido,
+  CONFIG_TURNOS_DEFECTO, ConfigTurnos, duracionMinutos, problemaJornada, entradaSugerida, formatoHoras, refrigerioSugerido,
   salidaSugerida, textoJornada
 } from '../../utils/turnos';
 
@@ -224,6 +224,9 @@ interface Ficha {
                   </span>
                 }
                 <span>{{ jornada(panel.ficha) }}</span>
+                @if (panel.ficha.entrada && panel.ficha.salida && problemaFicha(panel.ficha)) {
+                  <span class="font-medium text-red-700" data-panel-problema><i class="bi bi-exclamation-circle"></i> {{ problemaFicha(panel.ficha) }}</span>
+                }
               </div>
             }
             @if (!panel.fila) {
@@ -482,8 +485,13 @@ export class EditorTurnoComponent implements OnChanges {
   }
 
   fichaValida(f: Ficha): boolean {
-    if (f.tipo !== 'normal') return true;
-    return !!f.entrada && !!f.salida && f.entrada !== f.salida && (f.turno === 'tarde' || !!f.almInicio === !!f.almFin);
+    return !this.problemaFicha(f);
+  }
+
+  /** Por qué no se puede usar la ficha (horas fuera de las reglas del turno), o vacío si está bien. */
+  problemaFicha(f: Ficha): string {
+    if (f.tipo !== 'normal') return '';
+    return problemaJornada(f.entrada, f.salida, f.turno, f.almInicio, f.almFin) || '';
   }
 
   funcionesPara(f: Ficha): FuncionTurno[] {

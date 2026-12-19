@@ -65,6 +65,29 @@ export function duracionMinutos(desde: string, hasta: string): number | null {
   return ((b - a) % DIA + DIA) % DIA;
 }
 
+/** Duración máxima de un turno (igual que en el servidor). */
+export const MAX_HORAS_TURNO = 16;
+
+/**
+ * Qué le falta o sobra a las horas de un día laboral (null si está bien): salida distinta de la entrada
+ * (si es menor, el turno cruza la medianoche), hasta 16 h, y el refrigerio completo y dentro del turno.
+ */
+export function problemaJornada(entrada: string, salida: string, turno: string, almInicio: string, almFin: string): string | null {
+  if (!entrada || !salida) return 'Indique la hora de entrada y de salida';
+  if (entrada === salida) return 'La salida debe ser distinta a la entrada';
+  const total = duracionMinutos(entrada, salida)!;
+  if (total > MAX_HORAS_TURNO * 60) return `El turno dura más de ${MAX_HORAS_TURNO} h: revise la entrada y la salida`;
+  if (turno === 'tarde') return null;
+  if (!almInicio !== !almFin) return 'Indique el inicio y el fin del refrigerio';
+  if (!almInicio) return null;
+  const ini = duracionMinutos(entrada, almInicio)!;
+  const fin = almFin === entrada ? 0 : duracionMinutos(entrada, almFin)!;
+  if (fin <= ini) return 'El fin del refrigerio debe ser posterior a su inicio';
+  if (fin > total) return 'El refrigerio debe estar dentro del turno';
+  if (ini === 0 && fin === total) return 'El refrigerio no puede ocupar todo el turno';
+  return null;
+}
+
 /** 480 → "8 h"; 510 → "8 h 30 min". */
 export function formatoHoras(minutos: number): string {
   const h = Math.floor(minutos / 60);
