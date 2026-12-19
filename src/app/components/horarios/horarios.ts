@@ -210,15 +210,17 @@ export class HorariosComponent implements OnInit, OnDestroy {
 
   // ========== CARGAR DATOS ==========
 
-  cargarSemanas() {
+  /** Carga la lista de semanas; con `seleccionar`, abre esa semana en lugar de la vigente. */
+  cargarSemanas(seleccionar?: number) {
     this.isLoading = true;
     this.horariosService.getSemanasHorarios().subscribe({
       next: (semanas) => {
         // Filtrar semanas según el rol del usuario y fechas
         this.semanasDisponibles = this.filtrarSemanasVisibles(semanas);
 
-        // Si hay semana vigente, seleccionarla
-        const vigente = this.semanasDisponibles.find(s => s.esSemanaActual);
+        // La semana pedida (p. ej. la recién publicada) o, si no, la vigente
+        const pedida = seleccionar != null ? this.semanasDisponibles.find(s => s.id === seleccionar) : undefined;
+        const vigente = pedida ?? this.semanasDisponibles.find(s => s.esSemanaActual);
         if (vigente) {
           this.seleccionarSemana(vigente.id);
         } else if (this.semanasDisponibles.length > 0) {
@@ -493,8 +495,7 @@ export class HorariosComponent implements OnInit, OnDestroy {
         }
         this.avisarAgregados(semana);
         this.cerrarModalCrear();
-        this.cargarSemanas();
-        this.seleccionarSemana(semana.id);
+        this.cargarSemanas(semana.id);
       },
       error: (err) => {
         this.notification.error(err || 'Error al crear semana', 'Error');
@@ -533,8 +534,7 @@ export class HorariosComponent implements OnInit, OnDestroy {
           this.notification.success(`Semana "${semana.nombre}" copiada correctamente`, 'Éxito');
         }
         this.avisarAgregados(semana);
-        this.cargarSemanas();
-        this.seleccionarSemana(semana.id);
+        this.cargarSemanas(semana.id);
       },
       error: (err) => {
         this.notification.error(err || 'Error al copiar semana', 'Error');
@@ -552,14 +552,13 @@ export class HorariosComponent implements OnInit, OnDestroy {
       next: (semana) => {
         this.semanaSeleccionada = semana;
         this.notification.success(`Estado cambiado a "${nuevoEstado}"`, 'Éxito');
-        this.cargarSemanas();
-        // Al publicar, las compensaciones reservadas se aprueban: se recarga para verlas
+        // Se recarga la misma semana (al publicar, las compensaciones reservadas se aprueban)
+        this.cargarSemanas(semana.id);
         if (nuevoEstado === 'activo') {
           const reservas = this.contarReservas(semana);
           if (reservas > 0) {
             this.notification.info(`Se aprobaron ${reservas} compensación(es) reservada(s) de esta semana.`, 'Compensaciones', 7000);
           }
-          this.seleccionarSemana(semana.id);
         }
       },
       error: (err) => {
@@ -586,8 +585,7 @@ export class HorariosComponent implements OnInit, OnDestroy {
         if (reservasAntes > 0) {
           this.notification.info('Las compensaciones reservadas de las personas publicadas se aprobaron.', 'Compensaciones', 7000);
         }
-        this.cargarSemanas();
-        this.seleccionarSemana(id);
+        this.cargarSemanas(id);
       },
       error: (err) => this.notification.error(err || 'Error al publicar', 'Error')
     });
@@ -605,8 +603,7 @@ export class HorariosComponent implements OnInit, OnDestroy {
     this.horariosService.despublicarArea(id).subscribe({
       next: () => {
         this.notification.success('Se despublicó el horario de su área desde hoy.', 'Despublicado');
-        this.cargarSemanas();
-        this.seleccionarSemana(id);
+        this.cargarSemanas(id);
       },
       error: (err) => this.notification.error(err || 'Error al despublicar', 'Error')
     });
