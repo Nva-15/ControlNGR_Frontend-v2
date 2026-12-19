@@ -1,8 +1,9 @@
-import { Component, OnInit, inject } from '@angular/core';
+import { Component, OnInit, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { FormBuilder, FormGroup, ReactiveFormsModule, FormsModule, Validators } from '@angular/forms';
 import { HttpClient } from '@angular/common/http';
 import { EmpleadosService } from '../../services/empleados';
+import { AlcanceService } from '../../services/alcance';
 import { AuthService } from '../../services/auth';
 import { ExportService } from '../../services/export';
 import { NotificationService } from '../../services/notification.service';
@@ -34,6 +35,9 @@ export class EmpleadosComponent implements OnInit {
   private http = inject(HttpClient);
   private api = inject(ApiConfigService);
   private facial = inject(FacialService);
+  private alcance = inject(AlcanceService);
+  /** Roles que el usuario gestiona (configurados en el Panel maestro). */
+  private gestiona = signal<string[]>([]);
 
   // Reconocimiento facial
   conRostro = new Set<number>();
@@ -86,6 +90,7 @@ export class EmpleadosComponent implements OnInit {
   readonly rolBadge = rolBadge;
 
   ngOnInit() {
+    this.alcance.mio().subscribe({ next: r => this.gestiona.set(r.gestiona), error: () => this.gestiona.set([]) });
     // Las jefaturas y supervisores empiezan viendo su departamento; el admin y la gerencia, a todos
     const depto = this.auth.empleado()?.departamentoId;
     if (depto && !this.auth.isAdmin() && !this.auth.isGerencia()) this.filtroDepartamento = depto;
@@ -161,11 +166,12 @@ export class EmpleadosComponent implements OnInit {
   /** Las jefaturas abren la ficha de asistencia del colaborador (Reportes → Ficha). */
   get esJefatura(): boolean { return this.auth.isGestion(); }
 
-  puedeEditar(e: EmpleadoResponse) { return this.auth.puedeEditarEmpleado({ id: e.id, rol: e.rol }); }
+  puedeEditar(e: EmpleadoResponse) { return this.esPropio(e) || this.gestionaRol(e.rol); }
+  private gestionaRol(rol?: string | null) { return !!rol && this.gestiona().includes(rol.toLowerCase()); }
 
   esPropio(e: EmpleadoResponse) { return e.id === this.auth.empleado()?.id; }
 
-  puedeAdministrar(e: EmpleadoResponse) { return !this.esPropio(e) && this.auth.puedeEditarEmpleado({ rol: e.rol }); }
+  puedeAdministrar(e: EmpleadoResponse) { return !this.esPropio(e) && this.gestionaRol(e.rol); }
 
   // ==================== FORMULARIO ====================
 

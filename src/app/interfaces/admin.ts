@@ -69,6 +69,28 @@ export interface TipoUsuario {
   activo: boolean;
 }
 
+/** Regla de alcance: un rol responsable gestiona (o ve) a otro rol. */
+export interface ReglaAlcance {
+  id: number;
+  responsableId: number;
+  responsable: string;
+  aCargoId: number;
+  aCargo: string;
+  permiso: 'GESTIONA' | 'VE';
+}
+
+/** Excepción de alcance para una persona: agrega o quita un rol. */
+export interface AlcanceEmpleado {
+  id: number;
+  empleadoId: number;
+  empleado: string;
+  rolEmpleado: string;
+  tipoUsuarioId: number;
+  rol: string;
+  permiso: 'GESTIONA' | 'VE';
+  efecto: 'AGREGA' | 'QUITA';
+}
+
 export interface ReglaAprobacion {
   id: number;
   solicitanteId: number;

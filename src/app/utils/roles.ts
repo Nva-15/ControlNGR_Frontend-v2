@@ -59,17 +59,6 @@ export function rango(rol?: string | null): number {
   }
 }
 
-/** Mismo criterio que el backend (Roles.puedeAdministrar): la gerencia solo administra rangos inferiores. */
-export function puedeAdministrar(rolEditor?: string | null, rolObjetivo?: string | null): boolean {
-  const editor = (rolEditor || '').toLowerCase();
-  const objetivo = (rolObjetivo || '').toLowerCase();
-  if (editor === ROLES.ADMIN) return true;
-  if (esGerencia(editor)) return objetivo !== ROLES.ADMIN && rango(objetivo) < rango(editor);
-  if (editor === ROLES.SUPERVISOR) return (OPERATIVOS as string[]).includes(objetivo);
-  if (editor === ROLES.GESTOR) return objetivo === ROLES.ASISTENTE;
-  return false;
-}
-
 /** Mismo criterio que el backend (Roles.puedeAsignarRol). */
 export function puedeAsignarRol(rolEditor?: string | null, rolNuevo?: string | null): boolean {
   const editor = (rolEditor || '').toLowerCase();

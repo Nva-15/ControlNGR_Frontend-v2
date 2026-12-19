@@ -1,9 +1,13 @@
 import { Component, OnInit, inject } from '@angular/core';
+import { forkJoin } from 'rxjs';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { AdminService } from '../../../services/admin';
+import { EmpleadosService } from '../../../services/empleados';
+import { EmpleadoResponse } from '../../../interfaces/empleado';
+import { esGestion, GESTION } from '../../../utils/roles';
 import { NotificationService } from '../../../services/notification.service';
-import { ReglaAprobacion, RolAsistencia, TipoUsuario } from '../../../interfaces/admin';
+import { AlcanceEmpleado, ReglaAlcance, ReglaAprobacion, RolAsistencia, TipoUsuario } from '../../../interfaces/admin';
 import { mensajeError } from '../../../utils/format';
 
 @Component({
@@ -90,23 +94,176 @@ import { mensajeError } from '../../../utils/format';
           <p class="field-help">Un rol puede tener varios aprobadores. Nadie puede aprobar sus propias solicitudes.</p>
         </div>
       </section>
+
+      <section class="card" data-seccion="alcance">
+        <div class="card-header"><h3 class="card-title">¿Quién gestiona a quién?</h3></div>
+        <div class="card-body space-y-4">
+          <div class="flex flex-wrap items-end gap-2">
+            <div class="min-w-32 flex-1">
+              <label class="label">Responsable</label>
+              <select class="select" [(ngModel)]="alcanceResponsable" data-campo="alcance-responsable">
+                <option [ngValue]="null" disabled>Rol…</option>
+                @for (t of rolesGestion; track t.id) { <option [ngValue]="t.id">{{ t.nombre }}</option> }
+              </select>
+            </div>
+            <div class="min-w-32 flex-1">
+              <label class="label">Tiene a cargo</label>
+              <select class="select" [(ngModel)]="alcanceACargo" data-campo="alcance-a-cargo">
+                <option [ngValue]="null" disabled>Rol…</option>
+                @for (t of rolesPersonal; track t.id) { <option [ngValue]="t.id">{{ t.nombre }}</option> }
+              </select>
+            </div>
+            <button class="btn-primary" data-accion="agregar-alcance" [disabled]="!alcanceResponsable || !alcanceACargo" (click)="agregarAlcance()"><i class="bi bi-plus-lg"></i></button>
+          </div>
+          <ul class="divide-y divide-stone-100 rounded-lg border border-stone-200">
+            @for (g of alcancePorResponsable; track g.responsable) {
+              <li class="px-4 py-2.5 text-sm" [attr.data-responsable]="g.responsable">
+                <p class="mb-1.5 font-medium">{{ nombre(g.responsable) }}</p>
+                <div class="flex flex-wrap gap-1.5">
+                  @for (r of g.reglas; track r.id) {
+                    <span class="inline-flex items-center gap-1 rounded-full bg-vino-50 px-2.5 py-0.5 text-xs text-vino-700" [attr.data-a-cargo]="r.aCargo">
+                      {{ nombre(r.aCargo) }}
+                      <button class="text-stone-400 hover:text-red-600" title="Quitar" (click)="quitarAlcance(r)"><i class="bi bi-x"></i></button>
+                    </span>
+                  }
+                </div>
+              </li>
+            } @empty {
+              <li class="px-4 py-2.5 text-sm text-stone-500">Ningún rol tiene personal a cargo.</li>
+            }
+          </ul>
+          <p class="field-help">Define a quién puede editar, ver en reportes y administrar cada rol. Nadie gestiona a su propio rol ni a un rango superior.</p>
+        </div>
+      </section>
+
+      <section class="card" data-seccion="excepciones">
+        <div class="card-header"><h3 class="card-title">Excepciones por persona</h3></div>
+        <div class="card-body space-y-4">
+          <div class="flex flex-wrap items-end gap-2">
+            <div class="min-w-48 flex-[2]">
+              <label class="label">Persona</label>
+              <select class="select" [(ngModel)]="excepcionEmpleado" data-campo="excepcion-empleado">
+                <option [ngValue]="null" disabled>Empleado…</option>
+                @for (e of responsables; track e.id) { <option [ngValue]="e.id">{{ e.nombre }} ({{ nombre(e.rol || '') }})</option> }
+              </select>
+            </div>
+            <div class="min-w-28 flex-1">
+              <label class="label">Cambio</label>
+              <select class="select" [(ngModel)]="excepcionEfecto" data-campo="excepcion-efecto">
+                <option value="AGREGA">Agrega</option>
+                <option value="QUITA">Quita</option>
+              </select>
+            </div>
+            <div class="min-w-32 flex-1">
+              <label class="label">Rol</label>
+              <select class="select" [(ngModel)]="excepcionRol" data-campo="excepcion-rol">
+                <option [ngValue]="null" disabled>Rol…</option>
+                @for (t of rolesPersonal; track t.id) { <option [ngValue]="t.id">{{ t.nombre }}</option> }
+              </select>
+            </div>
+            <button class="btn-primary" data-accion="agregar-excepcion" [disabled]="!excepcionEmpleado || !excepcionRol" (click)="agregarExcepcion()"><i class="bi bi-plus-lg"></i></button>
+          </div>
+          <ul class="divide-y divide-stone-100 rounded-lg border border-stone-200">
+            @for (x of excepciones; track x.id) {
+              <li class="flex items-center gap-3 px-4 py-2.5 text-sm" [attr.data-excepcion]="x.empleadoId + '-' + x.rol">
+                <span class="flex-1"><span class="font-medium">{{ x.empleado }}</span>
+                  <span class="text-stone-500"> ({{ nombre(x.rolEmpleado) }})</span>
+                  <span class="mx-2" [class.text-emerald-700]="x.efecto === 'AGREGA'" [class.text-red-700]="x.efecto === 'QUITA'">{{ x.efecto === 'AGREGA' ? 'Agrega' : 'Quita' }}</span>
+                  <span class="font-medium text-vino-700">{{ nombre(x.rol) }}</span></span>
+                <button class="btn-icon accion-eliminar" title="Quitar" (click)="quitarExcepcion(x)"><i class="bi bi-x-lg"></i></button>
+              </li>
+            } @empty {
+              <li class="px-4 py-2.5 text-sm text-stone-500">Sin excepciones: todos siguen la regla de su rol.</li>
+            }
+          </ul>
+          <p class="field-help">Ajusta el alcance de una persona sin cambiar su rol.</p>
+        </div>
+      </section>
     </div>
   `
 })
 export class AdminRolesComponent implements OnInit {
   private admin = inject(AdminService);
   private notification = inject(NotificationService);
+  private empleados = inject(EmpleadosService);
   roles: TipoUsuario[] = [];
   private rolesAsistencia = new Map<number, RolAsistencia>();
   guardando: number | null = null;
   reglas: ReglaAprobacion[] = [];
   nuevaSolicitante: number | null = null;
   nuevaAprobador: number | null = null;
+  reglasAlcance: ReglaAlcance[] = [];
+  alcanceResponsable: number | null = null;
+  alcanceACargo: number | null = null;
+  excepciones: AlcanceEmpleado[] = [];
+  responsables: EmpleadoResponse[] = [];
+  excepcionEmpleado: number | null = null;
+  excepcionEfecto: 'AGREGA' | 'QUITA' = 'QUITA';
+  excepcionRol: number | null = null;
 
   ngOnInit() {
     this.admin.tiposUsuario().subscribe(r => this.roles = r);
     this.cargarAsistencia();
     this.cargarReglas();
+    this.cargarAlcance();
+    this.cargarExcepciones();
+    // Solo los roles de gestión pueden tener excepciones de alcance
+    forkJoin(GESTION.map(rol => this.empleados.pagina({ rol, tamano: 100 }))).subscribe(paginas =>
+      this.responsables = paginas.flatMap(p => p.contenido).sort((a, b) => a.nombre.localeCompare(b.nombre)));
+  }
+
+  get rolesGestion() { return this.rolesPersonal.filter(r => esGestion(r.codigo)); }
+
+  /** Reglas agrupadas por rol responsable, en el orden en que llegan (jerarquía). */
+  get alcancePorResponsable() {
+    const grupos: { responsable: string; reglas: ReglaAlcance[] }[] = [];
+    for (const r of this.reglasAlcance) {
+      const g = grupos.find(x => x.responsable === r.responsable);
+      if (g) g.reglas.push(r); else grupos.push({ responsable: r.responsable, reglas: [r] });
+    }
+    return grupos;
+  }
+
+  cargarAlcance() { this.admin.reglasAlcance('GESTIONA').subscribe(r => this.reglasAlcance = r); }
+
+  cargarExcepciones() { this.admin.alcanceEmpleados().subscribe(r => this.excepciones = r); }
+
+  agregarAlcance() {
+    this.admin.crearReglaAlcance(this.alcanceResponsable!, this.alcanceACargo!).subscribe({
+      next: r => { this.reglasAlcance = r; this.alcanceResponsable = this.alcanceACargo = null; this.notification.success('Regla agregada.'); },
+      error: e => this.notification.error(mensajeError(e))
+    });
+  }
+
+  async quitarAlcance(r: ReglaAlcance) {
+    const ok = await this.notification.confirm({
+      title: 'Quitar regla', message: `${this.nombre(r.responsable)} dejará de gestionar a ${this.nombre(r.aCargo)}.`,
+      confirmText: 'Quitar', type: 'danger'
+    });
+    if (!ok) return;
+    this.admin.eliminarReglaAlcance(r.id).subscribe({
+      next: () => { this.notification.success('Regla eliminada.'); this.cargarAlcance(); },
+      error: e => this.notification.error(mensajeError(e))
+    });
+  }
+
+  agregarExcepcion() {
+    this.admin.crearAlcanceEmpleado(this.excepcionEmpleado!, this.excepcionRol!, this.excepcionEfecto).subscribe({
+      next: r => { this.excepciones = r; this.excepcionEmpleado = this.excepcionRol = null; this.notification.success('Excepción agregada.'); },
+      error: e => this.notification.error(mensajeError(e))
+    });
+  }
+
+  async quitarExcepcion(x: AlcanceEmpleado) {
+    const ok = await this.notification.confirm({
+      title: 'Quitar excepción', message: `${x.empleado} volverá a seguir la regla de su rol.`,
+      confirmText: 'Quitar', type: 'danger'
+    });
+    if (!ok) return;
+    this.admin.eliminarAlcanceEmpleado(x.id).subscribe({
+      next: () => { this.notification.success('Excepción eliminada.'); this.cargarExcepciones(); },
+      error: e => this.notification.error(mensajeError(e))
+    });
   }
 
   get rolesPersonal() { return this.roles.filter(r => !r.esSistema); }

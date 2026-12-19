@@ -3,7 +3,7 @@ import { HttpClient } from '@angular/common/http';
 import { Observable, tap } from 'rxjs';
 import { LoginRequest, AuthResponse, TokenVerifyResponse, EmpleadoSesion, UsuarioSesion } from '../interfaces/auth';
 import { ApiConfigService } from './api-config.service';
-import { ROLES, esGerencia, esGestion, puedeAdministrar, rolLabel } from '../utils/roles';
+import { ROLES, esGerencia, esGestion, rolLabel } from '../utils/roles';
 
 const TOKEN_KEY = 'token';
 const SESION_KEY = 'sesion';
@@ -157,12 +157,6 @@ export class AuthService {
 
   puedeGestionarEmpleados(): boolean {
     return this.isAdmin() || this.isGestion();
-  }
-
-  puedeEditarEmpleado(empleado: { id?: number; rol?: string }): boolean {
-    const actual = this.empleado();
-    if (actual && empleado.id === actual.id) return true;
-    return puedeAdministrar(this.rol(), empleado.rol);
   }
 
   getRolDisplayName(): string {

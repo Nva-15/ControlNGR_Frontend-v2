@@ -5,7 +5,7 @@ import { HttpClient, HttpEvent, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { ApiConfigService } from './api-config.service';
 import {
-  AprobacionAutomatica, Pagina, CopiaFeriados, Departamento, EstadoRespaldos, ProgramacionRespaldo, Respaldo, Feriado, Parametro, RolAsistencia, ReglaAprobacion, SaldoEmpleado, SegmentoRed, TipoUsuario, UsuarioAdmin, Puesto } from '../interfaces/admin';
+  AprobacionAutomatica, Pagina, CopiaFeriados, Departamento, EstadoRespaldos, ProgramacionRespaldo, Respaldo, Feriado, Parametro, RolAsistencia, ReglaAprobacion, ReglaAlcance, AlcanceEmpleado, SaldoEmpleado, SegmentoRed, TipoUsuario, UsuarioAdmin, Puesto } from '../interfaces/admin';
 import { MotivoLicencia, TipoSolicitud } from '../interfaces/solicitud';
 import { ModoEquipo, ModoMarcacion } from '../interfaces/facial';
 import { parametros } from '../utils/filtros';
@@ -113,6 +113,20 @@ export class AdminService {
     return this.http.post<ReglaAprobacion[]>(`${this.url}/reglas-aprobacion`, { solicitanteId, aprobadorId });
   }
   eliminarRegla(id: number): Observable<any> { return this.http.delete(`${this.url}/reglas-aprobacion/${id}`); }
+
+  // Alcance de responsabilidad: quién gestiona a quién y excepciones por persona
+  reglasAlcance(permiso: 'GESTIONA' | 'VE' = 'GESTIONA'): Observable<ReglaAlcance[]> {
+    return this.http.get<ReglaAlcance[]>(`${this.url}/reglas-alcance`, { params: { permiso } });
+  }
+  crearReglaAlcance(responsableId: number, aCargoId: number, permiso: 'GESTIONA' | 'VE' = 'GESTIONA'): Observable<ReglaAlcance[]> {
+    return this.http.post<ReglaAlcance[]>(`${this.url}/reglas-alcance`, { responsableId, aCargoId, permiso });
+  }
+  eliminarReglaAlcance(id: number): Observable<any> { return this.http.delete(`${this.url}/reglas-alcance/${id}`); }
+  alcanceEmpleados(): Observable<AlcanceEmpleado[]> { return this.http.get<AlcanceEmpleado[]>(`${this.url}/alcance-empleados`); }
+  crearAlcanceEmpleado(empleadoId: number, tipoUsuarioId: number, efecto: 'AGREGA' | 'QUITA'): Observable<AlcanceEmpleado[]> {
+    return this.http.post<AlcanceEmpleado[]>(`${this.url}/alcance-empleados`, { empleadoId, tipoUsuarioId, permiso: 'GESTIONA', efecto });
+  }
+  eliminarAlcanceEmpleado(id: number): Observable<any> { return this.http.delete(`${this.url}/alcance-empleados/${id}`); }
 
   // Catalogos de solicitudes
   tiposSolicitud(): Observable<TipoSolicitud[]> { return this.http.get<TipoSolicitud[]>(`${this.url}/tipos-solicitud`); }
