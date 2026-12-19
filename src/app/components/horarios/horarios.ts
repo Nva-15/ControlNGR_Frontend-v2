@@ -372,6 +372,23 @@ export class HorariosComponent implements OnInit, OnDestroy {
     return dias[fecha.getDay()];
   }
 
+  /** Rango del refrigerio del día ("12:30–13:30"), si tiene uno. */
+  refrigerio(dia: { horaAlmuerzoInicio?: string | null; horaAlmuerzoFin?: string | null } | null | undefined): string | null {
+    const ini = dia?.horaAlmuerzoInicio?.substring(0, 5);
+    const fin = dia?.horaAlmuerzoFin?.substring(0, 5);
+    return ini && fin ? `${ini}–${fin}` : null;
+  }
+
+  /** Hoy y dentro de su refrigerio (hora de Lima). La pantalla se refresca sola cada 30 s, así que se actualiza. */
+  enRefrigerio(fechaStr: string, dia: { tipoDia?: string | null; horaAlmuerzoInicio?: string | null; horaAlmuerzoFin?: string | null } | null | undefined): boolean {
+    if (!dia || (dia.tipoDia && dia.tipoDia !== 'normal') || !this.esHoy(fechaStr)) return false;
+    const ini = dia.horaAlmuerzoInicio?.substring(0, 5);
+    const fin = dia.horaAlmuerzoFin?.substring(0, 5);
+    if (!ini || !fin) return false;
+    const ahora = new Date().toLocaleTimeString('en-GB', { timeZone: 'America/Lima', hour: '2-digit', minute: '2-digit', hour12: false });
+    return ahora >= ini && ahora < fin;
+  }
+
   esHoy(fechaStr: string): boolean {
     const hoy = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Lima' });
     return fechaStr === hoy;
